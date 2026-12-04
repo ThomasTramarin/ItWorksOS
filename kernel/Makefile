@@ -15,6 +15,7 @@ DEVICE_DIR        := device
 LOG_DIR			  := log
 TIME_DIR		  := time
 CONSOLE_DIR		  := console
+STORAGE_DIR		  := storage
 SYSCALL_DIR       := syscall
 FORMAT_DIR		  := format
 INCLUDE_DIR       := include
@@ -70,6 +71,7 @@ C_SOURCES := \
 		$(FORMAT_DIR) \
 		$(TIME_DIR) \
 		$(CONSOLE_DIR) \
+		$(STORAGE_DIR) \
 		$(SYSCALL_DIR) \
 		-name '*.c' \
 	)
