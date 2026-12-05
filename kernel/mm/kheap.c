@@ -63,7 +63,7 @@ struct kheap_footer {
   (sizeof(struct kheap_header) + KHEAP_PADDING_ALIGN +                         \
    sizeof(struct kheap_footer))
 
-static struct list kheap_free_list;
+static struct list kheap_free_list = LIST_INIT(kheap_free_list);
 
 static vaddr_t kheap_start;
 static vaddr_t kheap_end;
@@ -303,15 +303,15 @@ void kheap_dump(void) {
   size_t allocated_bytes = 0;
   size_t free_bytes = 0;
 
-  printk("KHEAP DUMP\n");
-  printk("--------------------------------\n");
+  pr_debug("KHEAP DUMP\n");
+  pr_debug("--------------------------------\n");
 
   while (addr < kheap_end) {
     struct kheap_header *hdr = (struct kheap_header *)addr;
 
     bool allocated = MASK_TEST(hdr->flags, KHEAP_FLAG_ALLOC);
 
-    printk("%p   %d   %s\n", hdr, hdr->size, allocated ? "ALLOC" : "FREE");
+    pr_debug("%p   %d   %s\n", hdr, hdr->size, allocated ? "ALLOC" : "FREE");
 
     total_blocks++;
 
@@ -326,17 +326,17 @@ void kheap_dump(void) {
     addr += hdr->size;
   }
 
-  printk("blocks:     %d\n", total_blocks);
-  printk("allocated:  %d (%d bytes)\n", allocated_blocks, allocated_bytes);
-  printk("free:       %d (%d bytes)\n", free_blocks, free_bytes);
+  pr_debug("blocks:     %d\n", total_blocks);
+  pr_debug("allocated:  %d (%d bytes)\n", allocated_blocks, allocated_bytes);
+  pr_debug("free:       %d (%d bytes)\n", free_blocks, free_bytes);
 
-  printk("FREELIST\n");
+  pr_debug("FREELIST\n");
   struct list_node *node;
   list_for_each(node, &kheap_free_list) {
     struct kheap_header *hdr =
         container_of(node, struct kheap_header, free_node);
 
-    printk("%p   %d\n", hdr, hdr->size);
+    pr_debug("%p   %d\n", hdr, hdr->size);
   }
-  printk("--------------------------------\n");
+  pr_debug("--------------------------------\n");
 }
