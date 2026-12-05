@@ -11,6 +11,7 @@
 #include <log/printk.h>
 #include <mm/kheap.h>
 #include <storage/storage.h>
+#include <storage/storage_device.h>
 
 /**
  * @brief Driver for legacy IDE controller (port-mapped I/O)
@@ -428,6 +429,7 @@ static int32_t ide_identify_device(struct ide_channel *channel,
   // initialize generic storage device information
   dev->storage.name = name;
   dev->storage.read = ide_read;
+  dev->storage.kind = STORAGE_DEVICE_KIND_DISK;
 
   // TODO: fetch the sector size in IDENTIFY DEVICE
   dev->storage.sector_size = 512;
@@ -529,6 +531,17 @@ static int32_t ide_probe(struct platform_device *pdev) {
 
       primary->devices[IDE_DRIVE_MASTER] = NULL;
       kfree(ide_dev);
+    } else {
+      /*
+       * Detect and register disk partitions
+       */
+      ret = storage_probe_partitions(&ide_dev->storage);
+
+      if (ret < 0) {
+        pr_warn("ide: failed to probe partitions on ata0 (error=%d)\n", ret);
+      } else {
+        pr_info("ide: registered %d partitions on ata0\n", ret);
+      }
     }
   } else if (ret == -KERR_NODEV) {
     pr_info("ide: no device found at ata0\n");

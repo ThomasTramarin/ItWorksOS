@@ -4,6 +4,11 @@
 #include <base/stddef.h>
 #include <klib/list.h>
 
+enum storage_device_kind {
+  STORAGE_DEVICE_KIND_DISK = 0,
+  STORAGE_DEVICE_KIND_PARTITION
+};
+
 /**
  * @brief Generic interface for storage devices
  *
@@ -27,6 +32,19 @@ struct storage_device {
    * Valid sector addresses range from 0 to sector_count - 1.
    */
   uint64_t sector_count;
+
+  /**
+   * @brief The kind of storage_device
+   *
+   * Identifies the type of storage device represented by this structure.
+   * This allows the storage subsystem to distinguish between device types when
+   * performing operations such as device removal.
+   *
+   * A storage_partition embeds a storage_device as its first member, followed
+   * by partition-specific information. This allows a storage_partition to be
+   * handled through the generic storage_device interface.
+   */
+  enum storage_device_kind kind;
 
   /**
    * @brief Read sectors from the storage device
