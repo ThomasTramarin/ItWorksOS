@@ -4,26 +4,48 @@ A bare-metal kernel for the x86 IA-32 architecture.
 
 > Note: Originally named **ItWorksOnMyHP-OS** as a joke about the classic "it works on my machine", the project was renamed to **ItWorksOS** to reflect its primary goal: learning how operating systems work by building a small one that actually works.
 
-> Note: this project is still under active development
+> Note: This project is still under active development.
 
 ## Overview
 
 ItWorksOS is an educational operating system kernel developed to explore low-level system software and OS internals from scratch.
 
 ## Documentation
-Technical documentation for internal subsystems is available in [`docs/`](docs/)
+
+Technical documentation for internal subsystems is available in [`docs/`](docs/).
 
 ## Prerequisites
+
 - `nasm`
 - `i686-elf-gcc`: C cross-compiler
 - `i686-elf-ld`: Linker
 - `i686-elf-gdb`: GDB for the i686-elf target
 - `make`
 - `qemu-system-i386`: Emulator
+- `python3`
+
+The cross-compiler toolchain is expected to be installed in `$HOME/opt/cross`.
+
+## Configuration
+
+ItWorksOS supports separate build configurations:
+
+- **Debug**: debugging symbols enabled, optimizations disabled.
+- **Release**: optimizations enabled, debugging overhead reduced.
+
+Build options are defined in:
+
+- `config/debug.conf`
+- `config/release.conf`
+- `config/common.mk`
+- `config/arch/x86.mk`
+
 
 ## Build & Run
-```bash
 
+The `iwos` script provides a unified interface for building, running, debugging, and cleaning the project.
+
+```bash
 # Clone the repository
 git clone https://github.com/ThomasTramarin/ItWorksOS.git
 cd ItWorksOS
@@ -31,31 +53,57 @@ cd ItWorksOS
 # Make the build script executable
 chmod +x ./iwos
 
-# Build the project (debug)
-./iwos build
+# Build
+./iwos build debug
+./iwos build release
 
-# Build and launch QEMU
-./iwos run
+# Run in QEMU
+./iwos run debug
+./iwos run release
 
-# Clean build files
-./iwos clean
-
-# Build and launch qemu in debug mode
+# Start QEMU paused for GDB
 ./iwos debug
 
 # Connect GDB to the running QEMU instance (on a separate shell)
 ./iwos gdb
 
+# Clean a specific build
+./iwos clean debug
+./iwos clean release
+
+# Clean all build artifacts
+./iwos clean
 ```
+
+Run `./iwos help` to see all available commands.
 
 ## Real Machine Testing
-To test the operating system on real hardware, you can write the generated raw disk image (`bin/disk.img`) directly to a physical storage device, such as a USB flash drive.
 
-> Warning: The `bin/disk.img` file contains the raw layout of a 64 MiB drive, formatted using MBR as partition scheme and FAT32 as the file system. Writing it to a USB drive will overwrite all existing data on that device.
+ItWorksOS can be tested on real hardware by writing the generated raw disk image directly to a physical storage device, such as a USB flash drive, SD card, or other supported storage device.
 
-### Writing to USB (Linux)
-Identify your USB device (e.g. `/dev/sdX`) and write the image using `dd`:
+Images are generated separately for each build configuration:
+
+- `bin/debug/disk.img`
+- `bin/release/disk.img`
+
+> **Warning:** Writing a disk image to a physical device overwrites its existing contents. Make sure you select the correct device.
+
+### Writing to a device (Linux)
+
+First, identify the target device:
+
 ```bash
-# Replace /dev/sdX with your actual USB device
-sudo dd if=bin/disk.img of=/dev/sdX bs=4M status=progress conv=fsync
+lsblk
 ```
+
+Then write the selected image:
+
+```bash
+# Write the debug image
+./iwos flash debug /dev/sdX
+
+# Write the release image
+./iwos flash release /dev/sdX
+```
+
+Replace `/dev/sdX` with the actual device, not a partition (for example, `/dev/sdb`, not `/dev/sdb1`).
