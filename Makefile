@@ -1,55 +1,108 @@
-ARCH ?= x86
+#
+# ItWorksOS top-level Makefile
+#
+
+.DEFAULT_GOAL := all
+
+# Build selection
 BUILD ?= debug
 
-include config/default.mk
-include config/arch/$(ARCH).mk
+ifeq ($(filter $(BUILD),debug release),)
+    $(error Invalid BUILD='$(BUILD)'. Use debug or release)
+endif
 
-BIN_DIR := bin
-DISK_IMG := bin/disk.img
-KERNEL_ELF := build/kernel/kernel.elf
+# Configuration
+CONFIG_FILE := config/$(BUILD).conf
+CONFIG_GENERATOR := tools/genconfig.py
+
+include config/common.mk
+
+BUILD_DIR := build/$(BUILD)
+GENERATED_DIR := $(BUILD_DIR)/generated
+
+CONFIG_MK := $(GENERATED_DIR)/config.mk
+CONFIG_H := $(GENERATED_DIR)/config.h
+
+-include $(CONFIG_MK)
+
+$(CONFIG_MK) $(CONFIG_H) &: $(CONFIG_FILE) $(CONFIG_GENERATOR)
+	@echo "--- [IWOS] Generating $(BUILD) configuration ---"
+	$(Q)$(PYTHON) $(CONFIG_GENERATOR) $(CONFIG_FILE) $(GENERATED_DIR)
+
+ARCH := $(CONFIG_ARCH)
+
+# Validate architecture only after config.mk has been loaded
+ifneq ($(MAKE_RESTARTS),)
+    ifeq ($(ARCH),)
+        $(error CONFIG_ARCH is missing from $(CONFIG_FILE))
+    endif
+endif
+
+
+ifneq ($(ARCH),)
+    include config/arch/$(ARCH).mk
+endif
+
+# Output paths
+BIN_DIR := bin/$(BUILD)
+DISK_IMG := $(BIN_DIR)/disk.img
+
+KERNEL_ELF := $(BUILD_DIR)/kernel/kernel.elf
 
 # Default target
-.PHONY: all boot kernel tools user clean run debug gdb
+.PHONY: all config tools boot kernel user image clean cleanall run debug gdb
 
 all: image
 	@printf "\n--- [IWOS] Build complete ---\n"
 
-boot:
+config: $(CONFIG_MK) $(CONFIG_H)
+
+boot: config
 	@printf "\n--- [IWOS] Building bootloader ---\n"
-	$(MAKE) -C bootloader ARCH=$(ARCH)
+	$(Q)$(MAKE) -C bootloader BUILD=$(BUILD)
 
-kernel:
+kernel: config
 	@printf "\n--- [IWOS] Building kernel ---\n"
-	$(MAKE) -C kernel ARCH=$(ARCH) BUILD=$(BUILD)
+	$(Q)$(MAKE) -C kernel BUILD=$(BUILD)
 
-tools:
-	@printf "\n--- [IWOS] Building host tools ---\n"
-	$(MAKE) -C tools/mkimage
-
-user:
+user: config
 	@printf "\n--- [IWOS] Building user executables ---\n"
-	$(MAKE) -C user ARCH=$(ARCH)
+	$(Q)$(MAKE) -C user BUILD=$(BUILD)
+
+tools: config
+	@printf "\n--- [IWOS] Building host tools ---\n"
+	$(Q)$(MAKE) -C tools/mkimage BUILD=$(BUILD)
+
 
 image: boot kernel user tools
 	@printf "\n--- [IWOS] Creating disk image ---\n"
-	$(MAKE) -C tools/mkimage image
-
-
-# Utilities
-clean:
-	$(MAKE) -C bootloader ARCH=$(ARCH) clean
-	$(MAKE) -C kernel ARCH=$(ARCH) clean
-	$(MAKE) -C tools/mkimage ARCH=$(ARCH) clean
-
-	rm -rf $(BIN_DIR)
-
-	@echo "\n--- [IWOS] Clean complete ---\n"
+	$(Q)$(MAKE) -C tools/mkimage BUILD=$(BUILD) image
 
 run: image
-	qemu-system-i386 -drive file=$(DISK_IMG),format=raw -debugcon stdio
+	$(Q)qemu-system-i386 -drive file=$(DISK_IMG),format=raw -debugcon stdio
 
 debug: image	
-	qemu-system-i386 -drive file=$(DISK_IMG),format=raw -s -S -debugcon stdio
+	$(Q)qemu-system-i386 -drive file=$(DISK_IMG),format=raw -s -S -debugcon stdio
 
 gdb: kernel
-	$(GDB) $(KERNEL_ELF) -x scripts/kernel.gdb
+	$(Q)$(GDB) $(KERNEL_ELF) -x scripts/gdb/.gdbinit
+
+clean:
+	$(Q)$(MAKE) -C bootloader BUILD=$(BUILD) clean
+	$(Q)$(MAKE) -C kernel BUILD=$(BUILD) clean
+	$(Q)$(MAKE) -C user BUILD=$(BUILD) clean
+	$(Q)$(MAKE) -C tools/mkimage BUILD=$(BUILD) clean
+
+	$(Q)rm -rf build/$(BUILD) bin/$(BUILD)
+
+	@echo "--- [IWOS] $(BUILD) clean complete ---"
+
+cleanall:
+	$(Q)$(MAKE) -C bootloader cleanall
+	$(Q)$(MAKE) -C kernel cleanall
+	$(Q)$(MAKE) -C user cleanall
+	$(Q)$(MAKE) -C tools/mkimage cleanall
+
+	$(Q)rm -rf build bin
+
+	@echo "--- [IWOS] All builds cleaned ---"

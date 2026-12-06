@@ -1,6 +1,17 @@
-ARCH ?= x86
+#
+# ItWorksOS bootloader Makefile
+#
 
-include ../config/default.mk
+BUILD ?= debug
+
+GENERATED_DIR := ../build/$(BUILD)/generated
+CONFIG_MK := $(GENERATED_DIR)/config.mk
+
+include $(CONFIG_MK)
+
+ARCH := $(CONFIG_ARCH)
+
+include ../config/common.mk
 include ../config/arch/$(ARCH).mk
 
 ASFLAGS = -f bin \
@@ -10,28 +21,32 @@ ASFLAGS = -f bin \
 	-I$(ARCH)/stage2/
 
 
-BUILD_DIR := ../build/bootloader
+BUILD_DIR := ../build/$(BUILD)/bootloader
 
 MBR_BIN := $(BUILD_DIR)/mbr.bin
 VBR_BIN := $(BUILD_DIR)/fat32_vbr.bin
 STAGE2_BIN := $(BUILD_DIR)/stage2.bin
 
-.PHONY: all clean
+.PHONY: all clean cleanall
 
 all: $(MBR_BIN) $(VBR_BIN) $(STAGE2_BIN)
 
 
 $(MBR_BIN): $(ARCH)/mbr/mbr.asm
-	@mkdir -p $(dir $@)
+	$(Q)mkdir -p $(dir $@)
 	$(Q)$(AS) $(ASFLAGS) $< -o $@
 
 $(VBR_BIN): $(ARCH)/vbr/fat32_vbr.asm
-	@mkdir -p $(dir $@)
+	$(Q)mkdir -p $(dir $@)
 	$(Q)$(AS) $(ASFLAGS) $< -o $@
 
 $(STAGE2_BIN): $(ARCH)/stage2/stage2.asm
-	@mkdir -p $(dir $@)
+	$(Q)mkdir -p $(dir $@)
 	$(Q)$(AS) $(ASFLAGS) $< -o $@
 
 clean:
-	rm -rf $(BUILD_DIR)
+	$(Q)rm -rf ../../build/$(BUILD)/bootloader
+
+cleanall:
+	$(Q)rm -rf ../../build/debug/bootloader
+	$(Q)rm -rf ../../build/release/bootloader

@@ -1,10 +1,27 @@
-ARCH ?= x86
+#
+# ItWorksOS Kernel Makefile
+#
 
-include ../config/default.mk
+BUILD ?= debug
+
+ifeq ($(filter $(BUILD),debug release),)
+    $(error Invalid BUILD='$(BUILD)'. Use debug or release)
+endif
+
+GENERATED_DIR := ../build/$(BUILD)/generated
+CONFIG_MK := $(GENERATED_DIR)/config.mk
+
+include $(CONFIG_MK)
+
+ARCH := $(CONFIG_ARCH)
+
+include ../config/common.mk
 include ../config/arch/$(ARCH).mk
 
+# Toolchain
 LIBGCC := $(shell $(CC) -print-libgcc-file-name)
 
+# Source directories
 CORE_DIR          := core
 MM_DIR            := mm
 IRQ_DIR 		  := irq
@@ -18,39 +35,41 @@ CONSOLE_DIR		  := console
 STORAGE_DIR		  := storage
 SYSCALL_DIR       := syscall
 FORMAT_DIR		  := format
+
 INCLUDE_DIR       := include
 ARCH_DIR          := arch/$(ARCH)
 ARCH_INCLUDE_DIR  := $(ARCH_DIR)/include
 
-BUILD_DIR := ../build/kernel
+BUILD_DIR := ../build/$(BUILD)/kernel
 
-KERNEL_ELF 		:= $(BUILD_DIR)/kernel.elf
-KERNEL_BIN 		:= $(BUILD_DIR)/kernel.bin
+KERNEL_ELF := $(BUILD_DIR)/kernel.elf
+KERNEL_BIN := $(BUILD_DIR)/kernel.bin
 
 KERNEL_LDSCRIPT := $(ARCH_DIR)/linker.ld
 
-CFLAGS = \
-		-ffreestanding \
-		-nostdlib \
-		-nostartfiles \
-		-nodefaultlibs \
-		-Wall \
-		-Wextra \
-		-std=gnu99 \
-		-I$(INCLUDE_DIR) \
-		-I$(ARCH_INCLUDE_DIR) \
+# Compiler flags
+CFLAGS += \
+	-std=gnu11 \
+	-ffreestanding \
+	-nostdlib \
+	-fno-builtin \
+	-fno-stack-protector \
+	-Wall \
+	-Wextra \
+	-I$(INCLUDE_DIR) \
+	-I$(ARCH_INCLUDE_DIR) \
+	-I$(GENERATED_DIR) \
+	$(ARCH_CFLAGS)
 
-ASFLAGS = -f elf32
+ASFLAGS += $(ARCH_ASFLAGS)
+LDFLAGS += $(ARCH_LDFLAGS)
 
+# Build mode flags
 ifeq ($(BUILD),debug)
 	CFLAGS += -g3 -O0
 	ASFLAGS += -g
 else ifeq ($(BUILD),release)
 	CFLAGS += -O2
-endif
-
-ifeq ($(CONFIG_QEMU_DEBUGCON),1)
-    CFLAGS += -DCONFIG_QEMU_DEBUGCON
 endif
 
 # Kernel Entry
@@ -94,39 +113,47 @@ ASM_OBJECTS := $(patsubst %.asm,$(BUILD_DIR)/%.asm.o,$(ASM_SOURCES))
 
 KERNEL_OBJECTS := $(KERNEL_ENTRY_OBJ) $(C_OBJECTS) $(ARCH_C_OBJECTS) $(ASM_OBJECTS)
 
-.PHONY: all clean
+.PHONY: all clean cleanall
 
 all: $(KERNEL_BIN)
 
-# Generate object files
+# Compile kernel entry
 $(KERNEL_ENTRY_OBJ): $(KERNEL_ENTRY_SRC)
-	@mkdir -p $(dir $@)
-	$(AS) $(ASFLAGS) $< -o $@
+	$(Q)mkdir -p $(dir $@)
+	$(Q)$(AS) $(ASFLAGS) $< -o $@
 
+# Compile C sources
 $(BUILD_DIR)/%.o: %.c
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(Q)mkdir -p $(dir $@)
+	$(Q)$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
+# Assemble NASM sources
 $(BUILD_DIR)/%.asm.o: %.asm
-	@mkdir -p $(dir $@)
-	$(AS) $(ASFLAGS) $< -o $@
+	$(Q)mkdir -p $(dir $@)
+	$(Q)$(AS) $(ASFLAGS) $< -o $@
 
-# Link Kernel
-$(KERNEL_ELF): $(KERNEL_OBJECTS) $(KERNEL_LDSCRIPT) $(LIBGCC)
-	@mkdir -p $(dir $@)
-	$(LD) -T $(KERNEL_LDSCRIPT) -o $@ $(KERNEL_OBJECTS) $(LIBGCC)
+# Link kernel
+$(KERNEL_ELF): $(KERNEL_OBJECTS) $(KERNEL_LDSCRIPT)
+	$(Q)mkdir -p $(dir $@)
+	$(Q)$(LD) $(LDFLAGS) -T $(KERNEL_LDSCRIPT) \
+		-o $@ $(KERNEL_OBJECTS) $(LIBGCC)
+
 ifeq ($(BUILD),release)
-	$(STRIP) --strip-all $@
+	$(Q)$(STRIP) --strip-all $@
 endif
 
-# Extract flat kernel binary
+# Generate flat binary
 $(KERNEL_BIN): $(KERNEL_ELF)
-	@mkdir -p $(dir $@)
-	$(OBJCOPY) -O binary $< $@
+	$(Q)mkdir -p $(dir $@)
+	$(Q)$(OBJCOPY) -O binary $< $@
 
 clean:
-	rm -rf $(BUILD_DIR)
+	$(Q)rm -rf ../build/$(BUILD)/kernel
 
+cleanall:
+	$(Q)rm -rf ../build/debug/kernel
+	$(Q)rm -rf ../build/release/kernel
 
+# Dependency files
 -include $(C_OBJECTS:.o=.d)
 -include $(ARCH_C_OBJECTS:.o=.d)
