@@ -1,4 +1,5 @@
 #include <base/sections.h>
+#include <config.h>
 #include <hal/port.h>
 #include <kernel/error.h>
 #include <log/backend.h>

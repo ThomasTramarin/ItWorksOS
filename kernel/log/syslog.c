@@ -1,4 +1,6 @@
+#include <base/assert.h>
 #include <base/sections.h>
+#include <config.h>
 #include <kernel/error.h>
 #include <klib/memory.h>
 #include <klib/ringbuf.h>
@@ -7,16 +9,16 @@
 #include <log/log.h>
 #include <log/syslog.h>
 
-#define CONFIG_LOG_LEVEL LOG_DEBUG
+STATIC_ASSERT(CONFIG_LOG_BUFFER_SIZE >= 2,
+              "Syslog buffer must have at least 2 bytes");
 
-/*
- * The size must be at least
- */
-#define SYSLOG_BUFFER_SIZE 4096
+STATIC_ASSERT((CONFIG_LOG_BUFFER_SIZE & (CONFIG_LOG_BUFFER_SIZE - 1)) == 0,
+              "Syslog buffer size must be a power of 2");
 
 // Logs Ring Buffer
-static uint8_t syslog_storage[SYSLOG_BUFFER_SIZE];
-static ringbuf_t syslog_rb = RINGBUF_INIT(syslog_storage, SYSLOG_BUFFER_SIZE);
+static uint8_t syslog_storage[CONFIG_LOG_BUFFER_SIZE];
+static ringbuf_t syslog_rb =
+    RINGBUF_INIT(syslog_storage, CONFIG_LOG_BUFFER_SIZE);
 static uint32_t sequence = 0; // current sequence number
 
 int32_t backend_debugcon_init(void);
@@ -40,7 +42,7 @@ int32_t __init syslog_init(void) {
 }
 
 static bool syslog_make_room(size_t required) {
-  if (required > SYSLOG_BUFFER_SIZE)
+  if (required > CONFIG_LOG_BUFFER_SIZE)
     return false;
 
   while (ringbuf_available(&syslog_rb) < required) {
@@ -52,7 +54,7 @@ static bool syslog_make_room(size_t required) {
       return false;
 
     // Validate the record size.
-    if (oldest.length > SYSLOG_BUFFER_SIZE - sizeof(oldest))
+    if (oldest.length > CONFIG_LOG_BUFFER_SIZE - sizeof(oldest))
       return false;
 
     size_t oldest_size = sizeof(oldest) + oldest.length;
@@ -99,7 +101,7 @@ int32_t syslog_write(enum log_level level, const char *str) {
   sequence++;
 
   // Check whether the record can fit in the history buffer.
-  if (msg_len > SYSLOG_BUFFER_SIZE - sizeof(header))
+  if (msg_len > CONFIG_LOG_BUFFER_SIZE - sizeof(header))
     return -KERR_NOSPC;
 
   size_t record_len = sizeof(header) + msg_len;
