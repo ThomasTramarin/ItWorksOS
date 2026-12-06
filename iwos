@@ -1,36 +1,195 @@
-#!/bin/bash 
 
-# TOOLCHAIN CONFIGURATION 
-# Set the paths to locate the i686-elf cross-compiler
+#!/bin/bash
+
+# TOOLCHAIN CONFIGURATION
 export PREFIX="$HOME/opt/cross"
 export TARGET=i686-elf
 export PATH="$PREFIX/bin:$PATH"
 
+usage() {
+    echo "Usage:"
+    echo "  $0 build <debug|release>          Compile the kernel and create the disk image"
+    echo "  $0 run <debug|release>            Boot the selected build in QEMU"
+    echo "  $0 debug [debug|release]          Start QEMU paused for GDB (default: debug)"
+    echo "  $0 gdb [debug|release]            Attach GDB to the selected kernel (default: debug)"
+    echo "  $0 clean [debug|release|all]      Remove build artifacts (default: all)"
+    echo "  $0 flash <debug|release> <device> Write a disk image to a device"
+    echo
+    echo "Build configurations:"
+    echo "  debug    Enable debugging symbols and disable optimizations"
+    echo "  release  Enable optimizations and disable debugging overhead"
+    echo
+    echo "Configuration files:"
+    echo "  config/debug.conf     Debug build options"
+    echo "  config/release.conf   Release build options"
+    echo "  config/common.mk      Common build settings"
+    echo "  config/arch/x86.mk    Architecture-specific settings"
+    echo
+    echo "Generated configuration:"
+    echo "  build/<debug|release>/generated/"
+    echo "  Generated config.h and config.mk files"
+    echo
+    echo "Flash examples:"
+    echo "  lsblk"
+    echo "  $0 flash debug /dev/sdb"
+    echo "  $0 flash release /dev/sdb"
+    echo
+    echo "Other examples:"
+    echo "  $0 build debug"
+    echo "  $0 build release"
+    echo "  $0 run debug"
+    echo "  $0 run release"
+    echo "  $0 debug"
+    echo "  $0 gdb release"
+    echo "  $0 clean"
+    echo "  $0 clean debug"
+    echo "  $0 clean release"
+    echo "  $0 clean all"
+}
+
 echo "--- [IWOS] Cross-compiler toolchain loaded ---"
 
-# CLI parsing
+BUILD=""
+
 case "$1" in
-    run|r)
-        make BUILD=debug run
-        ;;
-    build|"")
-        make BUILD=debug
-        ;;
-    release)
-        make BUILD=release
-        ;;
-    debug)
-        make debug
-        ;;
-    gdb)
-        make gdb
-        ;;
-    clean|c)
-        make clean
-        ;;
-    *)
-        echo "Usage: $0 [build|release|debug|gdb|run|clean]"
-        exit 1
+    build|run)
+        case "$2" in
+            debug|release)
+                BUILD="$2"
+                ;;
+            *)
+                usage
+                exit 1
+                ;;
+        esac
         ;;
 
+    debug|gdb)
+        case "$2" in
+            ""|debug)
+                BUILD="debug"
+                ;;
+            release)
+                BUILD="release"
+                ;;
+            *)
+                usage
+                exit 1
+                ;;
+        esac
+        ;;
+
+    clean)
+        case "$2" in
+            ""|all)
+                BUILD="all"
+                ;;
+            debug|release)
+                BUILD="$2"
+                ;;
+            *)
+                usage
+                exit 1
+                ;;
+        esac
+        ;;
+
+    flash)
+        case "$2" in
+            debug|release)
+                BUILD="$2"
+                ;;
+            *)
+                usage
+                exit 1
+                ;;
+        esac
+
+        DEVICE="$3"
+
+        if [[ -z "$DEVICE" || -n "$4" ]]; then
+            usage
+            exit 1
+        fi
+        ;;
+
+    -h|--help|help)
+        usage
+        exit 0
+        ;;
+
+    *)
+        usage
+        exit 1
+        ;;
+esac
+
+case "$1" in
+    build)
+        make BUILD="$BUILD"
+        ;;
+
+    run)
+        make BUILD="$BUILD" run
+        ;;
+
+    debug)
+        make BUILD="$BUILD" debug
+        ;;
+
+    gdb)
+        make BUILD="$BUILD" gdb
+        ;;
+
+    clean)
+        if [[ "$BUILD" == "all" ]]; then
+            make cleanall
+        else
+            make BUILD="$BUILD" clean
+        fi
+        ;;
+
+    flash)
+        IMAGE="bin/$BUILD/disk.img"
+
+        if [[ ! -f "$IMAGE" ]]; then
+            echo "Error: disk image not found: $IMAGE"
+            exit 1
+        fi
+
+        if [[ ! -b "$DEVICE" ]]; then
+            echo "Error: invalid block device: $DEVICE"
+            exit 1
+        fi
+
+        DEVICE_TYPE=$(lsblk -dnro TYPE "$DEVICE")
+
+        if [[ "$DEVICE_TYPE" != "disk" ]]; then
+            echo "Error: target must be a whole disk, not a partition."
+            exit 1
+        fi
+
+        echo
+        echo "WARNING: All data on $DEVICE will be destroyed!"
+        echo "Image:  $IMAGE"
+        echo "Target: $DEVICE"
+        echo
+
+        read -r -p "Continue? [y/N] " CONFIRM
+
+        if [[ "$CONFIRM" != "y" && "$CONFIRM" != "Y" ]]; then
+            echo "Operation cancelled."
+            exit 1
+        fi
+
+        sudo dd if="$IMAGE" of="$DEVICE" bs=4M status=progress conv=fsync
+
+        if [[ $? -eq 0 ]]; then
+            echo
+            echo "--- [IWOS] Disk image written successfully ---"
+        else
+            echo "Error: failed to write disk image."
+            exit 1
+        fi
+        ;;
 esac
