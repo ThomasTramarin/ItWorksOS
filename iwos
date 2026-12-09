@@ -6,6 +6,9 @@ export PREFIX="$HOME/opt/cross"
 export TARGET=i686-elf
 export PATH="$PREFIX/bin:$PATH"
 
+# Disable Python bytecode cache
+export PYTHONDONTWRITEBYTECODE=1
+
 usage() {
     echo "Usage:"
     echo "  $0 build <debug|release>          Compile the kernel and create the disk image"
