@@ -49,6 +49,8 @@ DISK_IMG := $(BIN_DIR)/disk.img
 
 KERNEL_ELF := $(BUILD_DIR)/kernel/kernel.elf
 
+include config/qemu.mk
+
 # Default target
 .PHONY: all config tools boot kernel user image clean cleanall run debug gdb
 
@@ -79,10 +81,10 @@ image: boot kernel user tools
 	$(Q)$(MAKE) -C tools/mkimage BUILD=$(BUILD) image
 
 run: image
-	$(Q)qemu-system-i386 -drive file=$(DISK_IMG),format=raw -debugcon stdio
+	$(Q)$(QEMU) $(QEMU_COMMON_ARGS) $(QEMU_DEBUGCON_ARGS)
 
 debug: image	
-	$(Q)qemu-system-i386 -drive file=$(DISK_IMG),format=raw -s -S -debugcon stdio
+	$(Q)$(QEMU) $(QEMU_COMMON_ARGS) $(QEMU_DEBUGCON_ARGS) $(QEMU_GDB_ARGS)
 
 gdb: kernel
 	$(Q)$(GDB) $(KERNEL_ELF) -x scripts/gdb/.gdbinit
