@@ -2,10 +2,10 @@
 #include <arch/cpu/flags.h>
 #include <arch/cpu/gdt.h>
 #include <arch/cpu/tss.h>
+#include <arch/init.h>
 #include <arch/interrupts/idt.h>
 #include <arch/interrupts/isr.h>
 #include <base/sections.h>
-#include <kernel/arch.h>
 #include <kernel/panic.h>
 
 void __init arch_init(void) {
