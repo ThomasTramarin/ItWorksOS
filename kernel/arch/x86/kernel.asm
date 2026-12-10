@@ -11,7 +11,7 @@ extern __bss_end
 ;   EAX = boot magic value
 ;   EBX = physical address of boot_info
 ;
-; This entry point performs the minimu, CPU and memory setup required before 
+; This entry point performs the minimum, CPU and memory setup required before 
 ; transferring control to the C kernel
 ;
 ; Bootstrap paging uses temporary 4MiB pages (PSE enabled) to map the kernel
