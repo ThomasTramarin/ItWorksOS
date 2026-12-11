@@ -1,8 +1,8 @@
 #include <arch/cpu.h>
+#include <arch/irqflags.h>
 #include <base/compiler.h>
 #include <base/stdarg.h>
 #include <base/stdbool.h>
-#include <hal/interrupt.h>
 #include <kernel/panic.h>
 #include <log/printk.h>
 
@@ -15,7 +15,7 @@ void __noreturn panic(const char *fmt, ...) {
 }
 
 void __noreturn vpanic(const char *fmt, va_list args) {
-  hal_interrupt_disable();
+  arch_local_irq_disable();
 
   if (panicking) {
     goto halt;

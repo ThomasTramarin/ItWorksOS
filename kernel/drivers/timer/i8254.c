@@ -1,10 +1,10 @@
+#include <arch/irqflags.h>
 #include <arch/port.h>
 #include <base/limits.h>
 #include <base/sections.h>
 #include <base/stddef.h>
 #include <device/platform.h>
 #include <device/resource.h>
-#include <hal/interrupt.h>
 #include <irq/irq.h>
 #include <irq/map.h>
 #include <kernel/error.h>
@@ -76,7 +76,7 @@ static int32_t i8254_timer_start_periodic(struct timer_device *timer,
 
   struct i8254_priv *priv = container_of(timer, struct i8254_priv, timer);
 
-  bool interrupt_state = hal_interrupt_save_disable();
+  arch_irqflags_t interrupt_state = arch_local_irq_save();
 
   /* Write CMD byte first: Mode 3 (square wave mode), channel 0 */
   arch_port_write8(priv->port_base + I8254_CMD_OFFSET, 0b00110110);
@@ -90,7 +90,7 @@ static int32_t i8254_timer_start_periodic(struct timer_device *timer,
   KERR_TRY(irq_enable(priv->irq));
   timer->mode = TIMER_DEVICE_MODE_PERIODIC;
 
-  hal_interrupt_restore(interrupt_state);
+  arch_local_irq_restore(interrupt_state);
 
   return KERR_OK;
 }
@@ -107,7 +107,7 @@ static int32_t i8254_timer_start_oneshot(struct timer_device *timer,
 
   struct i8254_priv *priv = container_of(timer, struct i8254_priv, timer);
 
-  bool interrupt_state = hal_interrupt_save_disable();
+  arch_irqflags_t interrupt_state = arch_local_irq_save();
 
   /* Write CMD byte first: Mode 0 (interrupt on therminal count), channel 0 */
   arch_port_write8(priv->port_base + I8254_CMD_OFFSET, 0b00110000);
@@ -121,7 +121,7 @@ static int32_t i8254_timer_start_oneshot(struct timer_device *timer,
   KERR_TRY(irq_enable(priv->irq));
   timer->mode = TIMER_DEVICE_MODE_ONESHOT;
 
-  hal_interrupt_restore(interrupt_state);
+  arch_local_irq_restore(interrupt_state);
 
   return KERR_OK;
 }
@@ -132,12 +132,12 @@ static int32_t i8254_timer_stop(struct timer_device *timer) {
 
   struct i8254_priv *priv = container_of(timer, struct i8254_priv, timer);
 
-  bool interrupt_state = hal_interrupt_save_disable();
+  arch_irqflags_t interrupt_state = arch_local_irq_save();
 
   priv->timer.mode = TIMER_DEVICE_MODE_DISABLED;
   KERR_TRY(irq_disable(priv->irq));
 
-  hal_interrupt_restore(interrupt_state);
+  arch_local_irq_restore(interrupt_state);
 
   return KERR_OK;
 }
@@ -152,13 +152,13 @@ static void i8254_irq_handler(void *dev_id) {
     priv->timer.event(&priv->timer);
 
   if (priv->timer.mode == TIMER_DEVICE_MODE_ONESHOT) {
-    bool interrupt_state = hal_interrupt_save_disable();
+    arch_irqflags_t interrupt_state = arch_local_irq_save();
 
     irq_disable(priv->irq);
 
     priv->timer.mode = TIMER_DEVICE_MODE_DISABLED;
 
-    hal_interrupt_restore(interrupt_state);
+    arch_local_irq_restore(interrupt_state);
   }
 }
 
