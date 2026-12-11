@@ -1,5 +1,5 @@
-#ifndef ARCH_X86_GDT_H
-#define ARCH_X86_GDT_H
+#ifndef ASM_X86_GDT_H
+#define ASM_X86_GDT_H
 
 /**
  * @brief GDT Segment Selector Offsets

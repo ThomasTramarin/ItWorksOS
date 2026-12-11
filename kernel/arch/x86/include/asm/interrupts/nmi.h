@@ -1,7 +1,7 @@
-#ifndef ARCH_X86_INTERRUPTS_NMI_H
-#define ARCH_X86_INTERRUPTS_NMI_H
+#ifndef ASM_X86_INTERRUPTS_NMI_H
+#define ASM_X86_INTERRUPTS_NMI_H
 
-#include <arch/interrupts/frame.h>
+#include <asm/interrupts/frame.h>
 
 /**
  * @brief x86 Non-Maskable Interrupt handler

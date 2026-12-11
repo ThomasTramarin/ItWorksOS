@@ -1,7 +1,7 @@
-#ifndef ARCH_X86_INTERRUPTS_ISR_H
-#define ARCH_X86_INTERRUPTS_ISR_H
+#ifndef ASM_X86_INTERRUPTS_ISR_H
+#define ASM_X86_INTERRUPTS_ISR_H
 
-#include <arch/interrupts/frame.h>
+#include <asm/interrupts/frame.h>
 #include <base/stdint.h>
 
 /**

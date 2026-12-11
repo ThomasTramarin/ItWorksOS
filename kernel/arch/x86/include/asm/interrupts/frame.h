@@ -1,5 +1,5 @@
-#ifndef ARCH_X86_INTERRUPTS_FRAME_H
-#define ARCH_X86_INTERRUPTS_FRAME_H
+#ifndef ASM_X86_INTERRUPTS_FRAME_H
+#define ASM_X86_INTERRUPTS_FRAME_H
 
 #include <base/stdint.h>
 

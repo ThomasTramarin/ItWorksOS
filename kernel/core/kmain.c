@@ -1,3 +1,4 @@
+#include <arch/init.h>
 #include <base/compiler.h>
 #include <base/sections.h>
 #include <boot/boot_info.h>
@@ -5,7 +6,6 @@
 #include <hal/cpu.h>
 #include <hal/interrupt.h>
 #include <irq/irq.h>
-#include <kernel/arch.h>
 #include <kernel/boot.h>
 #include <kernel/error.h>
 #include <kernel/initcall.h>

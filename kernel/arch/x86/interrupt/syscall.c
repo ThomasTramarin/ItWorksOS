@@ -1,5 +1,5 @@
 #include "syscall/syscall.h"
-#include <arch/interrupts/syscall.h>
+#include <asm/interrupts/syscall.h>
 
 void x86_syscall_handler(struct x86_interrupt_frame *frame) {
 

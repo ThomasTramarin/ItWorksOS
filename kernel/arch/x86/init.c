@@ -1,10 +1,10 @@
-#include <arch/cpu/cpuid.h>
-#include <arch/cpu/flags.h>
-#include <arch/cpu/gdt.h>
-#include <arch/cpu/tss.h>
 #include <arch/init.h>
-#include <arch/interrupts/idt.h>
-#include <arch/interrupts/isr.h>
+#include <asm/cpu/cpuid.h>
+#include <asm/cpu/flags.h>
+#include <asm/cpu/gdt.h>
+#include <asm/cpu/tss.h>
+#include <asm/interrupts/idt.h>
+#include <asm/interrupts/isr.h>
 #include <base/sections.h>
 #include <kernel/panic.h>
 

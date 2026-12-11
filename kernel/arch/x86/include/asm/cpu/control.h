@@ -1,5 +1,5 @@
-#ifndef ARCH_X86_CPU_CONTROL_H
-#define ARCH_X86_CPU_CONTROL_H
+#ifndef ASM_X86_CPU_CONTROL_H
+#define ASM_X86_CPU_CONTROL_H
 #include <base/stdint.h>
 
 /*

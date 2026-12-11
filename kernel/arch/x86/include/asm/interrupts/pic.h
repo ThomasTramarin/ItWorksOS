@@ -1,5 +1,5 @@
-#ifndef ARCH_X86_INTERRUPTS_PIC_H
-#define ARCH_X86_INTERRUPTS_PIC_H
+#ifndef ASM_X86_INTERRUPTS_PIC_H
+#define ASM_X86_INTERRUPTS_PIC_H
 
 #include <base/stdbool.h>
 #include <base/stdint.h>

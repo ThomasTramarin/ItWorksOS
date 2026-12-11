@@ -1,4 +1,4 @@
-#include <arch/interrupts/nmi.h>
+#include <asm/interrupts/nmi.h>
 #include <kernel/panic.h>
 
 void x86_nmi_handler(struct x86_interrupt_frame *frame) {

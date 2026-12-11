@@ -1,4 +1,4 @@
-#include <arch/interrupts/exception.h>
+#include <asm/interrupts/exception.h>
 #include <kernel/exception.h>
 #include <log/printk.h>
 /**

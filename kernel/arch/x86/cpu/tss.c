@@ -1,8 +1,8 @@
-#include <arch/cpu/gdt.h>
+#include <asm/cpu/gdt.h>
 #include <base/sections.h>
 #include <base/stdint.h>
 
-#include <arch/cpu/tss.h>
+#include <asm/cpu/tss.h>
 #include <klib/memory.h>
 
 static struct x86_tss tss;

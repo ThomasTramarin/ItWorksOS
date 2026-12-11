@@ -1,10 +1,10 @@
-#include "mm/layout.h"
-#include <arch/cpu/control.h>
 #include <arch/mm.h>
+#include <asm/cpu/control.h>
 #include <base/align.h>
 #include <base/bit.h>
 #include <kernel/error.h>
 #include <klib/memory.h>
+#include <mm/layout.h>
 #include <mm/pmm.h>
 #include <mm/vmm.h>
 

@@ -1,4 +1,4 @@
-#include <arch/cpu/control.h>
+#include <asm/cpu/control.h>
 
 void x86_cr3_write(uint32_t value) {
   __asm__ __volatile__("mov %0, %%cr3" ::"r"(value));

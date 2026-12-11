@@ -1,4 +1,4 @@
-#include <arch/cpu/flags.h>
+#include <asm/cpu/flags.h>
 #include <base/bit.h>
 #include <hal/interrupt.h>
 

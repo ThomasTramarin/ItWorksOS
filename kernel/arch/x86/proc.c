@@ -1,7 +1,7 @@
-#include <arch/cpu/flags.h>
-#include <arch/cpu/gdt.h>
-#include <arch/cpu/tss.h>
 #include <arch/proc.h>
+#include <asm/cpu/flags.h>
+#include <asm/cpu/gdt.h>
+#include <asm/cpu/tss.h>
 #include <base/compiler.h>
 #include <kernel/error.h>
 #include <process/process.h>

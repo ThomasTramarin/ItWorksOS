@@ -1,5 +1,5 @@
-#include <arch/interrupts/irq.h>
-#include <arch/interrupts/pic.h>
+#include <asm/interrupts/irq.h>
+#include <asm/interrupts/pic.h>
 #include <drivers/irqchip/i8259.h>
 #include <irq/irq.h>
 

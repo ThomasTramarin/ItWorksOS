@@ -1,5 +1,5 @@
-#ifndef KERNEL_ARCH_INIT_H
-#define KERNEL_ARCH_INIT_H
+#ifndef ARCH_INIT_H
+#define ARCH_INIT_H
 
 #include <base/stdint.h>
 

@@ -1,5 +1,5 @@
-#ifndef ARCH_X86_TSS_H
-#define ARCH_X86_TSS_H
+#ifndef ASM_X86_TSS_H
+#define ASM_X86_TSS_H
 
 #include <base/compiler.h>
 #include <base/stdint.h>

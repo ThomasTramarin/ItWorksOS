@@ -1,5 +1,5 @@
-#include <arch/cpu/cpuid.h>
-#include <arch/cpu/flags.h>
+#include <asm/cpu/cpuid.h>
+#include <asm/cpu/flags.h>
 #include <base/bit.h>
 #include <klib/memory.h>
 #include <log/printk.h>

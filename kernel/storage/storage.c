@@ -1,4 +1,3 @@
-#include "storage/storage_partition.h"
 #include <base/stddef.h>
 #include <kernel/error.h>
 #include <klib/list.h>
@@ -6,7 +5,6 @@
 #include <mm/kheap.h>
 #include <storage/mbr.h>
 #include <storage/storage.h>
-#include <storage/storage_device.h>
 
 /**
  * @brief List of all registered storage devices

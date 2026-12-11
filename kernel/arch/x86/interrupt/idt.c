@@ -1,4 +1,4 @@
-#include <arch/interrupts/idt.h>
+#include <asm/interrupts/idt.h>
 #include <base/bit.h>
 #include <base/sections.h>
 #include <klib/memory.h>

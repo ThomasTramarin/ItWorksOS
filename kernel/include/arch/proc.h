@@ -1,5 +1,5 @@
-#ifndef ARCH_X86_PROC_H
-#define ARCH_X86_PROC_H
+#ifndef ARCH_PROC_H
+#define ARCH_PROC_H
 
 #include <base/stdint.h>
 struct process;

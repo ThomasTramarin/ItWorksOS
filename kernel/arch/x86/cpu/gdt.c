@@ -1,5 +1,5 @@
-#include "arch/cpu/tss.h"
-#include <arch/cpu/gdt.h>
+#include <asm/cpu/gdt.h>
+#include <asm/cpu/tss.h>
 #include <base/bit.h>
 #include <base/sections.h>
 

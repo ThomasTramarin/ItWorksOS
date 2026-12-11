@@ -1,4 +1,4 @@
-#include <arch/cpu/flags.h>
+#include <asm/cpu/flags.h>
 #include <base/bit.h>
 
 uint32_t x86_eflags_read(void) {

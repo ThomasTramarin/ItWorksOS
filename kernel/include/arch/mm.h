@@ -1,15 +1,8 @@
-#ifndef ARCH_X86_MM_H
-#define ARCH_X86_MM_H
+#ifndef ARCH_MM_H
+#define ARCH_MM_H
 
+#include <asm/mm.h>
 #include <base/stddef.h>
-
-struct arch_vm_space {
-  /**
-   * @brief Page Directory phisical address
-   *
-   */
-  paddr_t pd_phys;
-};
 
 /**
  * @brief Return the virtual memory page size

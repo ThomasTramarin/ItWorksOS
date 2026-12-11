@@ -1,5 +1,5 @@
-#ifndef ARCH_X86_CPU_CPUID_H
-#define ARCH_X86_CPU_CPUID_H
+#ifndef ASM_X86_CPU_CPUID_H
+#define ASM_X86_CPU_CPUID_H
 
 #include <base/stdbool.h>
 

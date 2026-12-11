@@ -1,5 +1,5 @@
-#ifndef ARCH_X86_CPU_FLAGS_H
-#define ARCH_X86_CPU_FLAGS_H
+#ifndef ASM_X86_CPU_FLAGS_H
+#define ASM_X86_CPU_FLAGS_H
 
 #include <base/bit.h>
 #include <base/stdbool.h>

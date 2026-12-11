@@ -2,6 +2,7 @@
 #define LOG_PRINTK_H
 #include <base/stdarg.h>
 
+#include <config.h>
 #include <log/log.h>
 
 int printk(enum log_level level, const char *fmt, ...);
