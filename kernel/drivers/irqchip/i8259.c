@@ -1,6 +1,6 @@
+#include <arch/port.h>
 #include <base/bit.h>
 #include <base/sections.h>
-#include <hal/port.h>
 #include <irq/chip.h>
 #include <irq/desc.h>
 #include <irq/map.h>
@@ -76,7 +76,7 @@
  *
  * The port 0x80 is not used
  */
-static void __init i8259_io_wait(void) { hal_port_write8(0x80, 0); }
+static void __init i8259_io_wait(void) { arch_port_write8(0x80, 0); }
 
 /**
  * @brief Performs PIC initialization (ICW1 - ICW4)
@@ -87,87 +87,87 @@ static void __init i8259_io_wait(void) { hal_port_write8(0x80, 0); }
  */
 static void __init i8259_remap(uint8_t master_offset, uint8_t slave_offset) {
 
-  uint8_t mask1 = hal_port_read8(I8259_PIC1_DATA_PORT);
-  uint8_t mask2 = hal_port_read8(I8259_PIC2_DATA_PORT);
+  uint8_t mask1 = arch_port_read8(I8259_PIC1_DATA_PORT);
+  uint8_t mask2 = arch_port_read8(I8259_PIC2_DATA_PORT);
 
   // ICW1
-  hal_port_write8(I8259_PIC1_COMMAND_PORT,
-                  I8259_ICW1_IC4_MASK | I8259_ICW1_INIT_MASK);
+  arch_port_write8(I8259_PIC1_COMMAND_PORT,
+                   I8259_ICW1_IC4_MASK | I8259_ICW1_INIT_MASK);
   i8259_io_wait();
-  hal_port_write8(I8259_PIC2_COMMAND_PORT,
-                  I8259_ICW1_IC4_MASK | I8259_ICW1_INIT_MASK);
+  arch_port_write8(I8259_PIC2_COMMAND_PORT,
+                   I8259_ICW1_IC4_MASK | I8259_ICW1_INIT_MASK);
   i8259_io_wait();
 
   // ICW2
-  hal_port_write8(I8259_PIC1_DATA_PORT,
-                  master_offset); // set master PIC starting interrupt offset
+  arch_port_write8(I8259_PIC1_DATA_PORT,
+                   master_offset); // set master PIC starting interrupt offset
   i8259_io_wait();
-  hal_port_write8(I8259_PIC2_DATA_PORT,
-                  slave_offset); // set slave PIC starting interrupt offset
+  arch_port_write8(I8259_PIC2_DATA_PORT,
+                   slave_offset); // set slave PIC starting interrupt offset
   i8259_io_wait();
 
   // ICW3
-  hal_port_write8(I8259_PIC1_DATA_PORT, I8259_ICW3_MASTER);
+  arch_port_write8(I8259_PIC1_DATA_PORT, I8259_ICW3_MASTER);
   i8259_io_wait();
-  hal_port_write8(I8259_PIC2_DATA_PORT, I8259_ICW3_SLAVE);
+  arch_port_write8(I8259_PIC2_DATA_PORT, I8259_ICW3_SLAVE);
   i8259_io_wait();
 
   // ICW4
-  hal_port_write8(I8259_PIC1_DATA_PORT, I8259_ICW4_8086_MASK);
+  arch_port_write8(I8259_PIC1_DATA_PORT, I8259_ICW4_8086_MASK);
   i8259_io_wait();
-  hal_port_write8(I8259_PIC2_DATA_PORT, I8259_ICW4_8086_MASK);
+  arch_port_write8(I8259_PIC2_DATA_PORT, I8259_ICW4_8086_MASK);
   i8259_io_wait();
 
-  hal_port_write8(I8259_PIC1_DATA_PORT, mask1);
+  arch_port_write8(I8259_PIC1_DATA_PORT, mask1);
   i8259_io_wait();
-  hal_port_write8(I8259_PIC2_DATA_PORT, mask2);
+  arch_port_write8(I8259_PIC2_DATA_PORT, mask2);
 }
 
 static void i8259_mask_irq(struct irq_desc *desc) {
   if (desc->hwirq >= 8) {
     // Disable IRQ on slave PIC
-    uint8_t mask = hal_port_read8(I8259_PIC2_DATA_PORT);
+    uint8_t mask = arch_port_read8(I8259_PIC2_DATA_PORT);
     MASK_SET(mask, BIT(desc->hwirq - 8));
-    hal_port_write8(I8259_PIC2_DATA_PORT, mask);
+    arch_port_write8(I8259_PIC2_DATA_PORT, mask);
 
     // Check if slave has no enabled IRQs left
     if (mask == 0xFF) {
-      uint8_t master_mask = hal_port_read8(I8259_PIC1_DATA_PORT);
+      uint8_t master_mask = arch_port_read8(I8259_PIC1_DATA_PORT);
       MASK_SET(master_mask, BIT(2));
-      hal_port_write8(I8259_PIC1_DATA_PORT, master_mask);
+      arch_port_write8(I8259_PIC1_DATA_PORT, master_mask);
     }
 
   } else {
     // Disable IRQ on master PIC
-    uint8_t mask = hal_port_read8(I8259_PIC1_DATA_PORT);
+    uint8_t mask = arch_port_read8(I8259_PIC1_DATA_PORT);
     MASK_SET(mask, BIT(desc->hwirq));
-    hal_port_write8(I8259_PIC1_DATA_PORT, mask);
+    arch_port_write8(I8259_PIC1_DATA_PORT, mask);
   }
 }
 
 static void __init i8259_mask_all(void) {
-  hal_port_write8(I8259_PIC1_DATA_PORT, 0xFF);
-  hal_port_write8(I8259_PIC2_DATA_PORT, 0xFF);
+  arch_port_write8(I8259_PIC1_DATA_PORT, 0xFF);
+  arch_port_write8(I8259_PIC2_DATA_PORT, 0xFF);
 }
 
 static void i8259_unmask_irq(struct irq_desc *desc) {
 
   if (desc->hwirq >= 8) {
     // Enable cascade line on master PIC
-    uint8_t master_mask = hal_port_read8(I8259_PIC1_DATA_PORT);
+    uint8_t master_mask = arch_port_read8(I8259_PIC1_DATA_PORT);
     MASK_CLEAR(master_mask, BIT(2));
-    hal_port_write8(I8259_PIC1_DATA_PORT, master_mask);
+    arch_port_write8(I8259_PIC1_DATA_PORT, master_mask);
 
     // Enable IRQ on slave PIC
-    uint8_t slave_mask = hal_port_read8(I8259_PIC2_DATA_PORT);
+    uint8_t slave_mask = arch_port_read8(I8259_PIC2_DATA_PORT);
     MASK_CLEAR(slave_mask, BIT(desc->hwirq - 8));
-    hal_port_write8(I8259_PIC2_DATA_PORT, slave_mask);
+    arch_port_write8(I8259_PIC2_DATA_PORT, slave_mask);
 
   } else {
     // Enable IRQ on master PIC
-    uint8_t mask = hal_port_read8(I8259_PIC1_DATA_PORT);
+    uint8_t mask = arch_port_read8(I8259_PIC1_DATA_PORT);
     MASK_CLEAR(mask, BIT(desc->hwirq));
-    hal_port_write8(I8259_PIC1_DATA_PORT, mask);
+    arch_port_write8(I8259_PIC1_DATA_PORT, mask);
   }
 }
 
@@ -179,22 +179,22 @@ static void i8259_send_eoi(struct irq_desc *desc) {
   // the master PIC
 
   if (desc->hwirq >= 8) {
-    hal_port_write8(I8259_PIC2_COMMAND_PORT, I8259_OCW2_EOI_MASK);
+    arch_port_write8(I8259_PIC2_COMMAND_PORT, I8259_OCW2_EOI_MASK);
   }
 
-  hal_port_write8(I8259_PIC1_COMMAND_PORT, I8259_OCW2_EOI_MASK);
+  arch_port_write8(I8259_PIC1_COMMAND_PORT, I8259_OCW2_EOI_MASK);
 }
 
 static uint16_t i8259_read_isr(void) {
   uint16_t value = 0;
 
   // Master
-  hal_port_write8(I8259_PIC1_COMMAND_PORT, I8259_OCW3_READ_ISR_MASK);
-  value = hal_port_read8(I8259_PIC1_COMMAND_PORT);
+  arch_port_write8(I8259_PIC1_COMMAND_PORT, I8259_OCW3_READ_ISR_MASK);
+  value = arch_port_read8(I8259_PIC1_COMMAND_PORT);
 
   // Slave
-  hal_port_write8(I8259_PIC2_COMMAND_PORT, I8259_OCW3_READ_ISR_MASK);
-  value |= ((uint16_t)hal_port_read8(I8259_PIC2_COMMAND_PORT) << 8);
+  arch_port_write8(I8259_PIC2_COMMAND_PORT, I8259_OCW3_READ_ISR_MASK);
+  value |= ((uint16_t)arch_port_read8(I8259_PIC2_COMMAND_PORT) << 8);
 
   return value;
 }
@@ -203,12 +203,12 @@ static uint16_t i8259_read_irr(void) {
   uint16_t value = 0;
 
   // Master
-  hal_port_write8(I8259_PIC1_COMMAND_PORT, I8259_OCW3_READ_IRR_MASK);
-  value = hal_port_read8(I8259_PIC1_COMMAND_PORT);
+  arch_port_write8(I8259_PIC1_COMMAND_PORT, I8259_OCW3_READ_IRR_MASK);
+  value = arch_port_read8(I8259_PIC1_COMMAND_PORT);
 
   // Slave
-  hal_port_write8(I8259_PIC2_COMMAND_PORT, I8259_OCW3_READ_IRR_MASK);
-  value |= ((uint16_t)hal_port_read8(I8259_PIC2_COMMAND_PORT) << 8);
+  arch_port_write8(I8259_PIC2_COMMAND_PORT, I8259_OCW3_READ_IRR_MASK);
+  value |= ((uint16_t)arch_port_read8(I8259_PIC2_COMMAND_PORT) << 8);
 
   return value;
 }
@@ -254,7 +254,7 @@ static int32_t i8259_handle_vector(uint32_t vector, hwirq_t *hwirq) {
      * If the IRQ comes from the master, do not send EOI
      */
     if (*hwirq == 15) {
-      hal_port_write8(I8259_PIC1_COMMAND_PORT, I8259_OCW2_EOI_MASK);
+      arch_port_write8(I8259_PIC1_COMMAND_PORT, I8259_OCW2_EOI_MASK);
     }
 
     return -KERR_NOENT;

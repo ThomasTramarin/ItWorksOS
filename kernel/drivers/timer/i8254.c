@@ -1,10 +1,10 @@
+#include <arch/port.h>
 #include <base/limits.h>
 #include <base/sections.h>
 #include <base/stddef.h>
 #include <device/platform.h>
 #include <device/resource.h>
 #include <hal/interrupt.h>
-#include <hal/port.h>
 #include <irq/irq.h>
 #include <irq/map.h>
 #include <kernel/error.h>
@@ -79,13 +79,13 @@ static int32_t i8254_timer_start_periodic(struct timer_device *timer,
   bool interrupt_state = hal_interrupt_save_disable();
 
   /* Write CMD byte first: Mode 3 (square wave mode), channel 0 */
-  hal_port_write8(priv->port_base + I8254_CMD_OFFSET, 0b00110110);
+  arch_port_write8(priv->port_base + I8254_CMD_OFFSET, 0b00110110);
 
   /* Write lobyte and then hibyte (channel 0)*/
-  hal_port_write8(priv->port_base + I8254_CH0_OFFSET,
-                  (uint8_t)(pit_counter & 0xFF));
-  hal_port_write8(priv->port_base + I8254_CH0_OFFSET,
-                  (uint8_t)((pit_counter >> 8) & 0xFF));
+  arch_port_write8(priv->port_base + I8254_CH0_OFFSET,
+                   (uint8_t)(pit_counter & 0xFF));
+  arch_port_write8(priv->port_base + I8254_CH0_OFFSET,
+                   (uint8_t)((pit_counter >> 8) & 0xFF));
 
   KERR_TRY(irq_enable(priv->irq));
   timer->mode = TIMER_DEVICE_MODE_PERIODIC;
@@ -110,13 +110,13 @@ static int32_t i8254_timer_start_oneshot(struct timer_device *timer,
   bool interrupt_state = hal_interrupt_save_disable();
 
   /* Write CMD byte first: Mode 0 (interrupt on therminal count), channel 0 */
-  hal_port_write8(priv->port_base + I8254_CMD_OFFSET, 0b00110000);
+  arch_port_write8(priv->port_base + I8254_CMD_OFFSET, 0b00110000);
 
   /* Write lobyte and then hibyte (channel 0)*/
-  hal_port_write8(priv->port_base + I8254_CH0_OFFSET,
-                  (uint8_t)(pit_counter & 0xFF));
-  hal_port_write8(priv->port_base + I8254_CH0_OFFSET,
-                  (uint8_t)((pit_counter >> 8) & 0xFF));
+  arch_port_write8(priv->port_base + I8254_CH0_OFFSET,
+                   (uint8_t)(pit_counter & 0xFF));
+  arch_port_write8(priv->port_base + I8254_CH0_OFFSET,
+                   (uint8_t)((pit_counter >> 8) & 0xFF));
 
   KERR_TRY(irq_enable(priv->irq));
   timer->mode = TIMER_DEVICE_MODE_ONESHOT;

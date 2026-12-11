@@ -1,5 +1,4 @@
 #include <console/console.h>
-#include <hal/port.h>
 #include <klib/printf.h>
 #include <klib/ringbuf.h>
 #include <log/printk.h>

@@ -1,8 +1,8 @@
+#include <arch/port.h>
 #include <base/bit.h>
 #include <base/sections.h>
 #include <device/platform.h>
 #include <device/resource.h>
-#include <hal/port.h>
 #include <irq/irq.h>
 #include <irq/map.h>
 #include <kernel/error.h>
@@ -144,7 +144,7 @@ static const char *const ide_device_names[2][2] = {{"ata0", "ata1"},
 static void ide_delay_400ns(struct ide_channel *channel) {
 
   for (int i = 0; i < 15; i++) {
-    hal_port_read8(channel->ctrl_base);
+    arch_port_read8(channel->ctrl_base);
   }
 }
 
@@ -160,7 +160,7 @@ static int32_t ide_wait_not_busy(struct ide_channel *channel) {
   uint16_t status_port = channel->cmd_base + REG_STATUS_CMD_OFF;
 
   for (uint32_t i = 0; i < IDE_POLL_LIMIT; i++) {
-    uint8_t status = hal_port_read8(status_port);
+    uint8_t status = arch_port_read8(status_port);
 
     if (status == 0 || status == 0xFF)
       return -KERR_NODEV;
@@ -187,7 +187,7 @@ static int32_t ide_wait_drq(struct ide_channel *channel) {
   uint16_t status_port = channel->cmd_base + REG_STATUS_CMD_OFF;
 
   for (uint32_t i = 0; i < IDE_POLL_LIMIT; i++) {
-    uint8_t status = hal_port_read8(status_port);
+    uint8_t status = arch_port_read8(status_port);
 
     if (status == 0 || status == 0xFF)
       return -KERR_NODEV;
@@ -282,21 +282,21 @@ static int32_t ide_read(struct storage_device *storage, uint64_t lba,
      */
     uint8_t drive_head = 0xE0 | (dev->drive << 4) | ((lba >> 24) & 0x0F);
 
-    hal_port_write8(cmd_base + REG_DRIVE_HEAD_OFF, drive_head);
+    arch_port_write8(cmd_base + REG_DRIVE_HEAD_OFF, drive_head);
     ide_delay_400ns(channel);
 
     /*
      * Program the sector count and the lower 24 bits of LBA
      */
-    hal_port_write8(cmd_base + REG_SECTOR_COUNT_OFF, sectors);
-    hal_port_write8(cmd_base + REG_LBA_LOW_OFF, lba & 0xFF);
-    hal_port_write8(cmd_base + REG_LBA_MID_OFF, (lba >> 8) & 0xFF);
-    hal_port_write8(cmd_base + REG_LBA_HIGH_OFF, (lba >> 16) & 0xFF);
+    arch_port_write8(cmd_base + REG_SECTOR_COUNT_OFF, sectors);
+    arch_port_write8(cmd_base + REG_LBA_LOW_OFF, lba & 0xFF);
+    arch_port_write8(cmd_base + REG_LBA_MID_OFF, (lba >> 8) & 0xFF);
+    arch_port_write8(cmd_base + REG_LBA_HIGH_OFF, (lba >> 16) & 0xFF);
 
     /*
      * Start the command
      */
-    hal_port_write8(cmd_base + REG_STATUS_CMD_OFF, ATA_CMD_READ_SECTORS);
+    arch_port_write8(cmd_base + REG_STATUS_CMD_OFF, ATA_CMD_READ_SECTORS);
 
     /*
      * PIO transfers one sector at a time
@@ -308,7 +308,7 @@ static int32_t ide_read(struct storage_device *storage, uint64_t lba,
        * Each ATA sector contains 256 words (512 bytes)
        */
       for (uint32_t j = 0; j < 256; j++) {
-        uint16_t word = hal_port_read16(cmd_base + REG_DATA_OFF);
+        uint16_t word = arch_port_read16(cmd_base + REG_DATA_OFF);
 
         /*
          * memcpy avoids potential unaligned uint16_t accesses
@@ -324,7 +324,7 @@ static int32_t ide_read(struct storage_device *storage, uint64_t lba,
      */
     KERR_TRY(ide_wait_not_busy(channel));
 
-    uint8_t status = hal_port_read8(cmd_base + REG_STATUS_CMD_OFF);
+    uint8_t status = arch_port_read8(cmd_base + REG_STATUS_CMD_OFF);
 
     if (status & (STATUS_REG_ERR | STATUS_REG_DF)) {
       pr_err("ide: read failed, status=0x%x\n", status);
@@ -370,16 +370,16 @@ static int32_t ide_identify_device(struct ide_channel *channel,
 
   KERR_TRY(ide_wait_not_busy(channel));
 
-  hal_port_write8(cmd_base + REG_DRIVE_HEAD_OFF, select_dev);
+  arch_port_write8(cmd_base + REG_DRIVE_HEAD_OFF, select_dev);
   ide_delay_400ns(channel);
 
-  hal_port_write8(cmd_base + REG_SECTOR_COUNT_OFF, 0);
-  hal_port_write8(cmd_base + REG_LBA_LOW_OFF, 0);
-  hal_port_write8(cmd_base + REG_LBA_MID_OFF, 0);
-  hal_port_write8(cmd_base + REG_LBA_HIGH_OFF, 0);
+  arch_port_write8(cmd_base + REG_SECTOR_COUNT_OFF, 0);
+  arch_port_write8(cmd_base + REG_LBA_LOW_OFF, 0);
+  arch_port_write8(cmd_base + REG_LBA_MID_OFF, 0);
+  arch_port_write8(cmd_base + REG_LBA_HIGH_OFF, 0);
 
-  hal_port_write8(cmd_base + REG_STATUS_CMD_OFF, ATA_CMD_IDENTIFY);
-  uint8_t status = hal_port_read8(cmd_base + REG_STATUS_CMD_OFF);
+  arch_port_write8(cmd_base + REG_STATUS_CMD_OFF, ATA_CMD_IDENTIFY);
+  uint8_t status = arch_port_read8(cmd_base + REG_STATUS_CMD_OFF);
 
   if (status == 0 || status == 0xFF) {
     return -KERR_NODEV;
@@ -387,8 +387,8 @@ static int32_t ide_identify_device(struct ide_channel *channel,
 
   KERR_TRY(ide_wait_not_busy(channel));
 
-  uint8_t mid = hal_port_read8(cmd_base + REG_LBA_MID_OFF);
-  uint8_t high = hal_port_read8(cmd_base + REG_LBA_HIGH_OFF);
+  uint8_t mid = arch_port_read8(cmd_base + REG_LBA_MID_OFF);
+  uint8_t high = arch_port_read8(cmd_base + REG_LBA_HIGH_OFF);
 
   if (mid != 0 || high != 0) {
     return -KERR_NOSUP;
@@ -407,7 +407,7 @@ static int32_t ide_identify_device(struct ide_channel *channel,
 
   // Read IDENTIFY data
   for (int i = 0; i < ATA_IDENTIFY_BUF_WORDS; i++) {
-    dev->identify_data[i] = hal_port_read16(cmd_base + REG_DATA_OFF);
+    dev->identify_data[i] = arch_port_read16(cmd_base + REG_DATA_OFF);
   }
 
   // check LBA28 support

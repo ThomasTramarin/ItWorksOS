@@ -1,10 +1,10 @@
+#include <arch/port.h>
 #include <base/bit.h>
 #include <base/sections.h>
 #include <base/stddef.h>
 #include <console/console.h>
 #include <device/platform.h>
 #include <device/resource.h>
-#include <hal/port.h>
 #include <kernel/error.h>
 #include <kernel/initcall.h>
 #include <mm/kheap.h>
@@ -67,13 +67,13 @@ static inline void vga_text_update_cursor(struct vga_text_priv *dev_priv,
    * Register 0x0E = cursor location high (higher 8 bits)
    * Register 0x0F = cursor location low (lower 8 bits)
    */
-  hal_port_write8(dev_priv->port_base + VGA_INDEX_PORT_OFFSET, 0x0F);
-  hal_port_write8(dev_priv->port_base + VGA_DATA_PORT_OFFSET,
-                  (uint8_t)(position & 0xFF));
+  arch_port_write8(dev_priv->port_base + VGA_INDEX_PORT_OFFSET, 0x0F);
+  arch_port_write8(dev_priv->port_base + VGA_DATA_PORT_OFFSET,
+                   (uint8_t)(position & 0xFF));
 
-  hal_port_write8(dev_priv->port_base + VGA_INDEX_PORT_OFFSET, 0x0E);
-  hal_port_write8(dev_priv->port_base + VGA_DATA_PORT_OFFSET,
-                  (uint8_t)((position >> 8) & 0xFF));
+  arch_port_write8(dev_priv->port_base + VGA_INDEX_PORT_OFFSET, 0x0E);
+  arch_port_write8(dev_priv->port_base + VGA_DATA_PORT_OFFSET,
+                   (uint8_t)((position >> 8) & 0xFF));
 }
 
 static int32_t vga_text_console_write(struct console *con, const char *buf,
@@ -204,25 +204,25 @@ static int32_t vga_text_console_set_cursor_visible(struct console *con,
     uint8_t value;
     /* Scanline 13-15 and enable cursor */
 
-    hal_port_write8(dev_priv->port_base + VGA_INDEX_PORT_OFFSET, 0x0A);
-    value = hal_port_read8(dev_priv->port_base + VGA_DATA_PORT_OFFSET);
+    arch_port_write8(dev_priv->port_base + VGA_INDEX_PORT_OFFSET, 0x0A);
+    value = arch_port_read8(dev_priv->port_base + VGA_DATA_PORT_OFFSET);
 
     value &= ~0x1F;   // clear bits 0-4
     value |= 13;      // set cursor start scanline
     value &= ~BIT(5); // cursor disable bit
 
-    hal_port_write8(dev_priv->port_base + VGA_DATA_PORT_OFFSET, value);
+    arch_port_write8(dev_priv->port_base + VGA_DATA_PORT_OFFSET, value);
 
     // set cursor end scanline
-    hal_port_write8(dev_priv->port_base + VGA_INDEX_PORT_OFFSET, 0x0B);
-    hal_port_write8(dev_priv->port_base + VGA_DATA_PORT_OFFSET, 15);
+    arch_port_write8(dev_priv->port_base + VGA_INDEX_PORT_OFFSET, 0x0B);
+    arch_port_write8(dev_priv->port_base + VGA_DATA_PORT_OFFSET, 15);
   } else {
     /* Set the Cursor Disable bit (bit 5 of 0x0A) */
-    hal_port_write8(dev_priv->port_base + VGA_INDEX_PORT_OFFSET, 0x0A);
-    uint8_t value = hal_port_read8(dev_priv->port_base + VGA_DATA_PORT_OFFSET);
+    arch_port_write8(dev_priv->port_base + VGA_INDEX_PORT_OFFSET, 0x0A);
+    uint8_t value = arch_port_read8(dev_priv->port_base + VGA_DATA_PORT_OFFSET);
     value |= BIT(5);
 
-    hal_port_write8(dev_priv->port_base + VGA_DATA_PORT_OFFSET, value);
+    arch_port_write8(dev_priv->port_base + VGA_DATA_PORT_OFFSET, value);
   }
 
   return KERR_OK;

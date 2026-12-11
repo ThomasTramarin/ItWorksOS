@@ -1,6 +1,6 @@
+#include <arch/port.h>
 #include <base/sections.h>
 #include <config.h>
-#include <hal/port.h>
 #include <kernel/error.h>
 #include <log/backend.h>
 
@@ -13,7 +13,7 @@ static int32_t backend_debugcon_write(const struct log_record *record) {
     return -KERR_INVAL;
 
   for (size_t i = 0; i < record->hdr.length; i++)
-    hal_port_write8(DEBUGCON_PORT, record->message[i]);
+    arch_port_write8(DEBUGCON_PORT, record->message[i]);
 
   return KERR_OK;
 }
