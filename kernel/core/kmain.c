@@ -1,9 +1,9 @@
+#include <arch/cpu.h>
 #include <arch/init.h>
 #include <base/compiler.h>
 #include <base/sections.h>
 #include <boot/boot_info.h>
 #include <device/platform.h>
-#include <hal/cpu.h>
 #include <hal/interrupt.h>
 #include <irq/irq.h>
 #include <kernel/boot.h>
@@ -80,6 +80,6 @@ void __noreturn kmain(uint32_t magic, paddr_t boot_info_phys) {
   }
 
   while (true) {
-    hal_cpu_halt();
+    arch_cpu_halt();
   }
 }

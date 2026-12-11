@@ -1,7 +1,7 @@
+#include <arch/cpu.h>
 #include <base/compiler.h>
 #include <base/stdarg.h>
 #include <base/stdbool.h>
-#include <hal/cpu.h>
 #include <hal/interrupt.h>
 #include <kernel/panic.h>
 #include <log/printk.h>
@@ -32,6 +32,6 @@ void __noreturn vpanic(const char *fmt, va_list args) {
 halt:
   pr_fatal("\n--- System Halted ---\n");
   while (1) {
-    hal_cpu_halt();
+    arch_cpu_halt();
   }
 }
