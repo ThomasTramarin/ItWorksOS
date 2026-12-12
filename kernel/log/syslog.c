@@ -1,3 +1,4 @@
+#include <arch/irqflags.h>
 #include <base/assert.h>
 #include <base/sections.h>
 #include <config.h>
@@ -80,25 +81,9 @@ int32_t syslog_write(enum log_level level, const char *str) {
   size_t msg_len = strlen(str);
 
   struct log_record_header header = {
-      .seq = sequence,
       .level = level,
       .length = msg_len,
   };
-
-  struct log_record dispatch_record = {
-      .hdr =
-          {
-              .seq = header.seq,
-              .level = header.level,
-              .length = header.length,
-          },
-      .message = str,
-  };
-
-  // Dispatch immediately, independently of storage.
-  (void)log_backend_dispatch(&dispatch_record);
-
-  sequence++;
 
   // Check whether the record can fit in the history buffer.
   if (msg_len > CONFIG_LOG_BUFFER_SIZE - sizeof(header))
@@ -106,17 +91,51 @@ int32_t syslog_write(enum log_level level, const char *str) {
 
   size_t record_len = sizeof(header) + msg_len;
 
-  if (!syslog_make_room(record_len))
-    return -KERR_NOSPC;
+  arch_irqflags_t flags = arch_local_irq_save();
+
+  header.seq = sequence;
+
+  int32_t ret;
+
+  if (!syslog_make_room(record_len)) {
+    ret = -KERR_NOSPC;
+    goto out;
+  }
 
   // Store the record.
-  if (!ringbuf_write(&syslog_rb, (const uint8_t *)&header, sizeof(header)))
-    return -KERR_NOSPC;
+  if (!ringbuf_write(&syslog_rb, (const uint8_t *)&header, sizeof(header))) {
+    ret = -KERR_NOSPC;
+    goto out;
+  }
 
-  if (!ringbuf_write(&syslog_rb, (const uint8_t *)str, msg_len))
-    return -KERR_NOSPC;
+  if (!ringbuf_write(&syslog_rb, (const uint8_t *)str, msg_len)) {
+    ret = -KERR_NOSPC;
+    goto out;
+  }
+
+  sequence++;
+  ret = KERR_OK;
+
+out:
+  arch_local_irq_restore(flags);
+
+  if (ret < 0)
+    return ret;
+
+  struct log_record dispatch_record = {
+      .hdr = header,
+      .message = str,
+  };
+
+  (void)log_backend_dispatch(&dispatch_record);
 
   return KERR_OK;
 }
 
-size_t syslog_len(void) { return ringbuf_len(&syslog_rb); }
+size_t syslog_len(void) {
+  arch_irqflags_t flags = arch_local_irq_save();
+  size_t len = ringbuf_len(&syslog_rb);
+  arch_local_irq_restore(flags);
+
+  return len;
+}
