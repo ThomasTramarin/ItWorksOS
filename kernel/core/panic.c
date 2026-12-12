@@ -22,15 +22,14 @@ void __noreturn vpanic(const char *fmt, va_list args) {
   }
   panicking = true;
 
-  pr_fatal("\n\n--- KERNEL PANIC ---\n");
+  pr_fatal("Kernel panicked");
 
   vprintk(LOG_FATAL, fmt, args);
-  pr_fatal("\n");
 
-  // TODO: HAL dump registers
+  // TODO: dump registers
 
 halt:
-  pr_fatal("\n--- System Halted ---\n");
+  pr_fatal("System halted");
   while (1) {
     arch_cpu_halt();
   }

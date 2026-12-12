@@ -80,6 +80,27 @@ int32_t syslog_write(enum log_level level, const char *str) {
 
   size_t msg_len = strlen(str);
 
+  /*
+   * Normalize the string
+   *
+   * Currently there are multiple calls to pr_* functions with a '\n' character
+   * at the end.
+   * This condition prevents the log subsystem from saving the new
+   * line information inside a log record, because the log presentation is
+   * demanded to log backends.
+   * New log messages should not include a trailing newline.
+   * This normalization is maintained for backward compatibility while
+   * existing log calls are gradually updated.
+   */
+  if (msg_len > 0 && str[msg_len - 1] == '\n')
+    msg_len--;
+
+  /*
+   * The message cannot be empty
+   */
+  if (msg_len == 0)
+    return -KERR_INVAL;
+
   struct log_record_header header = {
       .level = level,
       .length = msg_len,

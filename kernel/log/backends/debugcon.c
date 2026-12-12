@@ -15,6 +15,8 @@ static int32_t backend_debugcon_write(const struct log_record *record) {
   for (size_t i = 0; i < record->hdr.length; i++)
     arch_port_write8(DEBUGCON_PORT, record->message[i]);
 
+  arch_port_write8(DEBUGCON_PORT, '\n');
+
   return KERR_OK;
 }
 

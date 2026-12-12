@@ -7,7 +7,11 @@ static int32_t backend_console_write(const struct log_record *record) {
   if (!record || !record->message)
     return -KERR_INVAL;
 
-  return console_write(record->message, record->hdr.length);
+  int32_t ret = console_write(record->message, record->hdr.length);
+  if (ret < 0)
+    return ret;
+
+  return console_write("\n", 1);
 }
 
 static struct log_backend backend_console = {.name = "console",
