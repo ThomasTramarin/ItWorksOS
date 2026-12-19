@@ -41,7 +41,6 @@
  */
 
 #define KHEAP_PADDING_ALIGN 4
-#define KHEAP_LOG "KHEAP: "
 
 enum kheap_flags {
   KHEAP_FLAG_ALLOC = BIT(0), /* 1 = allocated, 0 = free */
@@ -71,18 +70,17 @@ static vaddr_t kheap_end;
 int32_t __init kheap_init(void) {
   paddr_t phys;
 
+  size_t frames = 256;
+  size_t block_size = PMM_FRAME_SIZE * frames;
+
   /* Try to allocate 1 MiB */
-  KERR_TRY(PMM_ALLOC_LOWMEM(256, &phys));
+  KERR_TRY(PMM_ALLOC_LOWMEM(frames, &phys));
 
   kheap_start = PHYS_TO_VIRT(phys);
-
-  /* Create the first free block */
-  size_t block_size = PMM_FRAME_SIZE * 256;
-
   kheap_end = kheap_start + block_size;
 
+  /* Create the first free block */
   struct kheap_header *hdr = (struct kheap_header *)kheap_start;
-
   hdr->size = block_size;
   hdr->flags = 0;
 
@@ -95,10 +93,6 @@ int32_t __init kheap_init(void) {
   /* Initialize free list */
   list_init(&kheap_free_list);
   list_insert_front(&kheap_free_list, &hdr->free_node);
-
-  /* Debug logging */
-  pr_debug(KHEAP_LOG "heap_start (%p), heap_end (%p)\n", kheap_start,
-           kheap_end);
 
   return KERR_OK;
 }
@@ -165,6 +159,7 @@ void *kmalloc(size_t size) {
         free_footer->size = remaining;
 
         // replace the old free list header with the new one
+        list_node_init(&free_hdr->free_node);
         list_replace(&hdr->free_node, &free_hdr->free_node);
 
       } else {

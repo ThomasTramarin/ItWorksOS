@@ -131,6 +131,7 @@ static int32_t vm_add_vma(struct vm_space *vm, vaddr_t virt, size_t size,
   new_vma->end = new_end;
   new_vma->flags = flags;
 
+  list_node_init(&new_vma->vmas_node);
   list_insert_before(node, &new_vma->vmas_node);
 
   return KERR_OK;
