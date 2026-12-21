@@ -1,5 +1,6 @@
 #include <asm/cpu/gdt.h>
 #include <asm/interrupts/exception.h>
+#include <asm/interrupts/frame.h>
 #include <asm/interrupts/idt.h>
 #include <asm/interrupts/irq.h>
 #include <asm/interrupts/isr.h>
@@ -9,6 +10,21 @@
 #include <base/sections.h>
 
 extern void *x86_isr_stub_table[X86_IDT_ENTRIES];
+
+struct x86_isr_context {
+  struct x86_isr_context *prev;
+  struct x86_interrupt_frame *frame;
+  uintptr_t frame_pointer;
+};
+
+static struct x86_isr_context *current_isr_ctx;
+
+uintptr_t x86_isr_current_frame_pointer(void) {
+  if (!current_isr_ctx)
+    return 0;
+
+  return current_isr_ctx->frame_pointer;
+}
 
 void __init x86_isr_init(void) {
 
@@ -56,24 +72,25 @@ void __init x86_isr_init(void) {
 
 void __attribute__((cdecl)) x86_isr_handler(struct x86_interrupt_frame *frame) {
 
+  struct x86_isr_context context = {.prev = current_isr_ctx, .frame = frame};
+
+  __asm__ volatile("movl %%ebp, %0" : "=r"(context.frame_pointer));
+
+  current_isr_ctx = &context;
+
   uint8_t vector = frame->int_no;
 
-  // Non-Maskable Interrupt
   if (vector == 2) {
     x86_nmi_handler(frame);
-    return;
-  }
-
-  if (vector == 0x80) {
+  } else if (vector == 0x80) {
     x86_syscall_handler(frame);
-    return;
-  }
-
-  // CPU exceptions
-  if (vector < 32) {
+  } else if (vector < 32) {
     x86_exception_handler(frame);
-    return;
+  } else {
+    x86_irq_handler(frame);
   }
 
   x86_irq_handler(frame);
+
+  current_isr_ctx = context.prev;
 }

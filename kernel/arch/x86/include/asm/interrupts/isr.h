@@ -4,6 +4,8 @@
 #include <asm/interrupts/frame.h>
 #include <base/stdint.h>
 
+uintptr_t x86_isr_current_frame_pointer(void);
+
 /**
  * @brief Initialize the x86 ISR (Interrupt Service Routine) subsystem
  *

@@ -59,7 +59,7 @@ _start:
     mov eax, 1
     cpuid
     test edx, (1 << 3)
-    jz halt
+    jz .halt
 
     ; Calculate the physical address of the boot_page_directory (for cr3 register)
     mov edx, (boot_page_directory - HIGH_MEM_ADDR)
@@ -84,11 +84,11 @@ _start:
     mov cr0, eax
 
     ; Jump to higher half kernel code
-    lea eax, [higher_half]
+    lea eax, [.higher_half]
     jmp eax
 
 
-higher_half:
+.higher_half:
 
     mov edx, edi
 
@@ -104,13 +104,16 @@ higher_half:
     ; Initialize the kernel stack
     mov esp, kernel_stack_top
 
+    ; Stop marker for stacktrace
+    xor ebp, ebp
+
     ; Cdecl calling convention: kmain(magic, boot_info)
     push edi    ; boot_info
     push esi    ; magic
 
     call kmain
 
-halt:
+.halt:
     cli
     hlt
-    jmp halt
+    jmp .halt

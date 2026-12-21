@@ -4,6 +4,7 @@
 #include <base/stdarg.h>
 #include <base/stdbool.h>
 #include <kernel/panic.h>
+#include <kernel/stacktrace.h>
 #include <log/printk.h>
 
 static bool panicking = false;
@@ -23,6 +24,10 @@ void __noreturn vpanic(const char *fmt, va_list args) {
   panicking = true;
 
   pr_fatal("Kernel panicked");
+
+#ifdef CONFIG_STACKTRACE
+  stacktrace_print(32);
+#endif
 
   vprintk(LOG_FATAL, fmt, args);
 
