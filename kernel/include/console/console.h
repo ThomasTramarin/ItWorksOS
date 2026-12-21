@@ -93,6 +93,7 @@ struct console {
 };
 
 int32_t console_register(struct console *con);
+int32_t console_replace(struct console *con);
 int32_t console_write(const char *buf, size_t len);
 int32_t console_clear(void);
 int32_t console_set_cursor_position(uint32_t x, uint32_t y);

@@ -1,3 +1,4 @@
+#include "klib/list.h"
 #include <kernel/error.h>
 #include <time/timer_device.h>
 
@@ -17,6 +18,7 @@ static struct timer_device *selected = NULL;
 int32_t timer_device_register(struct timer_device *timer) {
   if (!timer)
     return -KERR_INVAL;
+  list_node_init(&timer->timer_node);
   list_insert_back(&timer_devices, &timer->timer_node);
 
   selected = timer; // TODO: selection based on device rating

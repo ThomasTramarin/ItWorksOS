@@ -264,7 +264,7 @@ static int32_t vga_text_probe(struct platform_device *pdev) {
 
   pdev->dev.driver_data = dev_priv;
 
-  int32_t ret = console_register(&dev_priv->con);
+  int32_t ret = console_replace(&dev_priv->con);
 
   if (ret < 0) {
     kfree(dev_priv);

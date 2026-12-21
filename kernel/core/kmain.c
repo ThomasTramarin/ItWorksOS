@@ -1,4 +1,5 @@
 #include <arch/cpu.h>
+#include <arch/early_con.h>
 #include <arch/init.h>
 #include <arch/irqflags.h>
 #include <base/compiler.h>
@@ -18,6 +19,7 @@
 #include <process/process.h>
 
 void __noreturn kmain(uint32_t magic, paddr_t boot_info_phys) {
+  arch_early_console_init();
 
   syslog_init();
 

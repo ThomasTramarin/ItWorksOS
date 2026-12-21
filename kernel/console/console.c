@@ -18,6 +18,15 @@ int32_t console_register(struct console *con) {
   return KERR_OK;
 }
 
+int32_t console_replace(struct console *con) {
+  if (!con)
+    return -KERR_INVAL;
+
+  active_con = con;
+
+  return KERR_OK;
+}
+
 int32_t console_write(const char *buf, size_t len) {
   if (!active_con)
     return -KERR_NODEV;

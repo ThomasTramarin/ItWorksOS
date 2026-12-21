@@ -83,6 +83,7 @@ int32_t __init kheap_init(void) {
   struct kheap_header *hdr = (struct kheap_header *)kheap_start;
   hdr->size = block_size;
   hdr->flags = 0;
+  list_node_init(&hdr->free_node);
 
   struct kheap_footer *footer =
       (struct kheap_footer *)((uint8_t *)kheap_end -
