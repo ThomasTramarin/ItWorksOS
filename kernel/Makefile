@@ -80,12 +80,10 @@ endif
 KERNEL_ENTRY_SRC := $(ARCH_DIR)/kernel.asm
 KERNEL_ENTRY_OBJ := $(BUILD_DIR)/arch/$(ARCH)/kernel.asm.o
 
-# Core objects
-obj-y :=
-include $(CORE_DIR)/Makefile
+KERNEL_SUBDIRS := core log
+include collect.mk
 
-CORE_OBJECTS := $(addprefix $(CORE_DIR)/,$(obj-y))
-CORE_SOURCES := $(patsubst %.o,%.c,$(CORE_OBJECTS))
+RECURSIVE_C_SOURCES := $(patsubst %.o,%.c,$(KERNEL_REL_OBJECTS))
 
 # Source Discovery
 C_SOURCES := \
@@ -96,7 +94,6 @@ C_SOURCES := \
 		$(DRIVERS_DIR) \
 		$(PROCESS_DIR) \
 		$(DEVICE_DIR) \
-		$(LOG_DIR) \
 		$(FORMAT_DIR) \
 		$(TIME_DIR) \
 		$(CONSOLE_DIR) \
@@ -105,7 +102,7 @@ C_SOURCES := \
 		-name '*.c' \
 	)
 
-C_SOURCES += $(CORE_SOURCES)
+C_SOURCES += $(RECURSIVE_C_SOURCES)
 
 ARCH_C_SOURCES := \
 	$(shell find $(ARCH_DIR) \
