@@ -1,10 +1,13 @@
+/*
+ * Build Configuration
+ *  CONFIG_QEMU_DEBUGCON
+ */
+
 #include <arch/port.h>
 #include <base/sections.h>
 #include <config.h>
 #include <kernel/error.h>
 #include <log/backend.h>
-
-#ifdef CONFIG_QEMU_DEBUGCON
 
 #define DEBUGCON_PORT 0xE9
 
@@ -28,5 +31,3 @@ static struct log_backend backend_debugcon = {
 int32_t __init backend_debugcon_init(void) {
   return log_backend_register(&backend_debugcon);
 }
-
-#endif

@@ -1,9 +1,15 @@
+#include <arch/irqflags.h>
+#include <arch/stacktrace.h>
+#include <asm/stacktrace.h>
 #include <base/align.h>
+#include <base/assert.h>
 #include <base/bit.h>
 #include <base/sections.h>
 #include <base/stddef.h>
 #include <base/stdint.h>
+#include <config.h>
 #include <kernel/error.h>
+#include <kernel/symbols.h>
 #include <klib/list.h>
 #include <log/printk.h>
 #include <mm/layout.h>
@@ -40,6 +46,43 @@
  * Heap growth is not currently supported.
  */
 
+#ifdef CONFIG_KHEAP_TRACE
+
+STATIC_ASSERT(CONFIG_KHEAP_TRACE_EVENTS > 0 &&
+                  (CONFIG_KHEAP_TRACE_EVENTS &
+                   (CONFIG_KHEAP_TRACE_EVENTS - 1)) == 0,
+              "CONFIG_KHEAP_TRACE_EVENTS must be a power of two");
+STATIC_ASSERT(CONFIG_STACKTRACE == 1,
+              "CONFIG_KHEAP_TRACE_FRAMES requires CONFIG_STACKTRACE");
+
+typedef uint32_t kheap_alloc_id_t;
+
+enum kheap_trace_operation {
+  KHEAP_TRACE_ALLOC,
+  KHEAP_TRACE_FREE,
+};
+
+struct kheap_trace_event {
+  kheap_alloc_id_t alloc_id;
+  uintptr_t address;
+  size_t size;
+  enum kheap_trace_operation operation;
+  uint8_t nr_frames;
+  uintptr_t frames[CONFIG_KHEAP_TRACE_FRAMES];
+};
+
+struct kheap_trace {
+  struct kheap_trace_event events[CONFIG_KHEAP_TRACE_EVENTS];
+
+  size_t head;
+  size_t count;
+};
+
+static struct kheap_trace trace;
+static kheap_alloc_id_t next_alloc_id = 1;
+
+#endif
+
 #define KHEAP_PADDING_ALIGN 4
 
 enum kheap_flags {
@@ -50,6 +93,9 @@ struct kheap_header {
   size_t size; /* The size of the entire block (header, payload + padding,
                   footer) */
   uint32_t flags;
+#ifdef CONFIG_KHEAP_TRACE
+  kheap_alloc_id_t alloc_id;
+#endif
   struct list_node free_node;
 };
 
@@ -97,6 +143,86 @@ int32_t __init kheap_init(void) {
 
   return KERR_OK;
 }
+
+#ifdef CONFIG_KHEAP_TRACE_LOG
+
+static void kheap_trace_log(const struct kheap_trace_event *event) {
+  const char *operation;
+
+  switch (event->operation) {
+  case KHEAP_TRACE_ALLOC:
+    operation = "ALLOC";
+    break;
+
+  case KHEAP_TRACE_FREE:
+    operation = "FREE";
+    break;
+
+  default:
+    operation = "UNKNOWN";
+    break;
+  }
+
+  pr_debug("kheap: %s id=%u addr=%p size=%d\n", operation, event->alloc_id,
+           (void *)event->address, event->size);
+}
+
+#endif
+
+#ifdef CONFIG_KHEAP_TRACE
+
+static void kheap_trace_record(const struct kheap_trace_event *event) {
+  arch_irqflags_t flags = arch_local_irq_save();
+
+  trace.events[trace.head] = *event;
+
+  trace.head = (trace.head + 1) & (CONFIG_KHEAP_TRACE_EVENTS - 1);
+
+  if (trace.count < CONFIG_KHEAP_TRACE_EVENTS)
+    trace.count++;
+
+  arch_local_irq_restore(flags);
+}
+
+static kheap_alloc_id_t kheap_trace_next_id(void) {
+  arch_irqflags_t flags = arch_local_irq_save();
+
+  kheap_alloc_id_t id = next_alloc_id++;
+
+  if (next_alloc_id == 0)
+    next_alloc_id = 1;
+
+  arch_local_irq_restore(flags);
+
+  return id;
+}
+
+static void kheap_trace_event_record(uintptr_t address, size_t size,
+                                     enum kheap_trace_operation op,
+                                     kheap_alloc_id_t alloc_id) {
+  struct kheap_trace_event event = {
+      .alloc_id = alloc_id,
+      .address = address,
+      .operation = op,
+      .size = size,
+      .nr_frames = 0,
+  };
+
+  struct arch_stacktrace stack;
+  arch_stacktrace_init(&stack);
+
+  uintptr_t ptr;
+  arch_stacktrace_for_each(&stack, &ptr, CONFIG_KHEAP_TRACE_FRAMES) {
+    event.frames[event.nr_frames++] = ptr;
+  }
+
+  kheap_trace_record(&event);
+#ifdef CONFIG_KHEAP_TRACE_LOG
+  kheap_trace_log(&event);
+#endif
+}
+
+#endif
 
 void *kmalloc(size_t size) {
 
@@ -152,6 +278,10 @@ void *kmalloc(size_t size) {
         MASK_CLEAR(free_hdr->flags, KHEAP_FLAG_ALLOC); // mark the block as free
         free_hdr->size = remaining;                    // update free block size
 
+#ifdef CONFIG_KHEAP_TRACE
+        free_hdr->alloc_id = 0;
+#endif
+
         // create the new footer
         struct kheap_footer *free_footer =
             (struct kheap_footer *)((uint8_t *)free_hdr + remaining -
@@ -173,8 +303,16 @@ void *kmalloc(size_t size) {
         MASK_SET(hdr->flags, KHEAP_FLAG_ALLOC);
       }
 
+      uintptr_t address = (uintptr_t)(struct kheap_header *)&hdr[1];
+
+#ifdef CONFIG_KHEAP_TRACE
+      hdr->alloc_id = kheap_trace_next_id();
+      kheap_trace_event_record(address, block_size, KHEAP_TRACE_ALLOC,
+                               hdr->alloc_id);
+#endif
+
       // return a valid pointer
-      return (void *)((struct kheap_header *)&hdr[1]);
+      return (void *)address;
     }
   }
 
@@ -221,13 +359,18 @@ int32_t kfree(void *ptr) {
   if (!MASK_TEST(hdr->flags, KHEAP_FLAG_ALLOC))
     return -KERR_INVAL;
 
+#ifdef CONFIG_KHEAP_TRACE
+  kheap_trace_event_record((uintptr_t)ptr, hdr->size, KHEAP_TRACE_FREE,
+                           hdr->alloc_id);
+#endif
+
   MASK_CLEAR(hdr->flags, KHEAP_FLAG_ALLOC);
 
   /**
    * Coalescing
    *
-   * After freeing the current block, check whether the previous and next blocks
-   * are free to make a larger and unique contiguous free block.
+   * After freeing the current block, check whether the previous and next
+   * blocks are free to make a larger and unique contiguous free block.
    */
   struct kheap_header *next_hdr = NULL;
   struct kheap_footer *prev_footer = NULL;
@@ -290,7 +433,6 @@ int32_t kfree(void *ptr) {
 }
 
 void kheap_dump(void) {
-
   vaddr_t addr = kheap_start;
 
   size_t total_blocks = 0;
@@ -302,12 +444,29 @@ void kheap_dump(void) {
   pr_debug("KHEAP DUMP\n");
   pr_debug("--------------------------------\n");
 
+  /*
+   * Walk through all heap blocks.
+   */
   while (addr < kheap_end) {
     struct kheap_header *hdr = (struct kheap_header *)addr;
 
+    /*
+     * Validate the block size before accessing the next block.
+     */
+    if (hdr->size < KHEAP_MIN_BLOCK_SIZE || hdr->size > kheap_end - addr ||
+        hdr->size % KHEAP_PADDING_ALIGN != 0) {
+      pr_debug("CORRUPTED BLOCK at %p size=%d\n", hdr, hdr->size);
+      break;
+    }
+
     bool allocated = MASK_TEST(hdr->flags, KHEAP_FLAG_ALLOC);
 
+#ifdef CONFIG_KHEAP_TRACE
+    pr_debug("%p   %d   %s   id=%u\n", hdr, hdr->size,
+             allocated ? "ALLOC" : "FREE", allocated ? hdr->alloc_id : 0);
+#else
     pr_debug("%p   %d   %s\n", hdr, hdr->size, allocated ? "ALLOC" : "FREE");
+#endif
 
     total_blocks++;
 
@@ -322,17 +481,112 @@ void kheap_dump(void) {
     addr += hdr->size;
   }
 
+  if (addr != kheap_end)
+    pr_warn("kheap: heap walk did not reach heap end\n");
+
   pr_debug("blocks:     %d\n", total_blocks);
   pr_debug("allocated:  %d (%d bytes)\n", allocated_blocks, allocated_bytes);
   pr_debug("free:       %d (%d bytes)\n", free_blocks, free_bytes);
 
+  /*
+   * Print the free list.
+   */
   pr_debug("FREELIST\n");
+
   struct list_node *node;
+
   list_for_each(node, &kheap_free_list) {
     struct kheap_header *hdr =
         container_of(node, struct kheap_header, free_node);
 
     pr_debug("%p   %d\n", hdr, hdr->size);
   }
+
+#ifdef CONFIG_KHEAP_TRACE
+
+  /*
+   * Take a snapshot of the trace buffer.
+   *
+   * Printing while holding the IRQ lock is avoided because printk
+   * may take a considerable amount of time.
+   */
+  static struct kheap_trace_event snapshot[CONFIG_KHEAP_TRACE_EVENTS];
+
+  arch_irqflags_t flags = arch_local_irq_save();
+
+  size_t count = trace.count;
+
+  if (count > CONFIG_KHEAP_TRACE_EVENTS)
+    count = CONFIG_KHEAP_TRACE_EVENTS;
+
+  size_t index = (trace.head + CONFIG_KHEAP_TRACE_EVENTS - count) &
+                 (CONFIG_KHEAP_TRACE_EVENTS - 1);
+
+  for (size_t i = 0; i < count; i++) {
+    snapshot[i] = trace.events[index];
+    index = (index + 1) & (CONFIG_KHEAP_TRACE_EVENTS - 1);
+  }
+
+  arch_local_irq_restore(flags);
+
+  /*
+   * Print chronological trace events.
+   */
+  pr_debug("TRACE\n");
+
+  for (size_t i = 0; i < count; i++) {
+    const struct kheap_trace_event *event = &snapshot[i];
+
+    const char *operation;
+
+    switch (event->operation) {
+    case KHEAP_TRACE_ALLOC:
+      operation = "ALLOC";
+      break;
+
+    case KHEAP_TRACE_FREE:
+      operation = "FREE";
+      break;
+
+    default:
+      operation = "UNKNOWN";
+      break;
+    }
+
+    pr_debug("[%d] %s id=%u address=%p size=%d\n", i, operation,
+             event->alloc_id, (void *)event->address, event->size);
+
+    /*
+     * Print captured stack frames.
+     */
+    size_t nr_frames = event->nr_frames;
+
+    if (nr_frames > CONFIG_KHEAP_TRACE_FRAMES)
+      nr_frames = CONFIG_KHEAP_TRACE_FRAMES;
+
+    for (size_t j = 0; j < nr_frames; j++) {
+      uintptr_t frame = event->frames[j];
+
+      if (frame == 0) {
+        pr_debug("    #%d <invalid>\n", j);
+        continue;
+      }
+
+      /*
+       * Return addresses point after the call instruction.
+       * Subtract one to improve symbol lookup.
+       */
+      const struct kernel_symbol *symbol = kernel_symbol_lookup(frame - 1);
+
+      if (symbol && symbol->symbol) {
+        pr_debug("    #%d %p %s\n", j, (void *)frame, symbol->symbol);
+      } else {
+        pr_debug("    #%d %p <unknown>\n", j, (void *)frame);
+      }
+    }
+  }
+
+#endif
+
   pr_debug("--------------------------------\n");
 }
