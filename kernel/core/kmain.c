@@ -11,6 +11,7 @@
 #include <kernel/error.h>
 #include <kernel/initcall.h>
 #include <kernel/kmain.h>
+#include <kernel/object.h>
 #include <kernel/panic.h>
 #include <log/printk.h>
 #include <log/syslog.h>
@@ -20,8 +21,8 @@
 
 void __noreturn kmain(uint32_t magic, paddr_t boot_info_phys) {
   arch_early_console_init();
-
   syslog_init();
+  object_system_init();
 
   struct boot_info *info = (struct boot_info *)PHYS_TO_VIRT(boot_info_phys);
   boot_init(info);
