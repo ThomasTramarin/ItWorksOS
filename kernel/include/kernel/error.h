@@ -30,6 +30,7 @@ enum kerror {
   KERR_BUSY,    /* the resource is busy */
   KERR_NOSPC,   /* insufficient resource space */
   KERR_NOSUP,   /* operation or configuration not supported */
+  KERR_NOPERM,  /* opration not permitted */
   KERR_NODEV,   /* no device*/
   KERR_IO,      /* I/O error */
   KERR_TIMEOUT, /* operation timed out */
