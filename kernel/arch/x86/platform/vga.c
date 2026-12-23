@@ -17,8 +17,8 @@ static int32_t __init vga_device_init(void) {
   struct boot_state *state = boot_get_state();
 
   if (state->video.type == BOOT_VIDEO_TYPE_TEXT) {
-    vga_device.dev.obj.name = "vga";
-    vga_device.dev.type = "vga";
+    vga_device.dev.obj.name = "vga-text";
+    vga_device.dev.type = "vga-text";
     vga_device.resources = vga_text_resources;
     vga_device.resource_count =
         sizeof(vga_text_resources) / sizeof(vga_text_resources[0]);

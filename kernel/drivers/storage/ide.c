@@ -566,10 +566,7 @@ err_free_priv:
 }
 
 static struct platform_driver ide_driver = {
-    .drv =
-        {
-            .name = "ide",
-        },
+    .drv = {.obj = {.name = "ide"}},
     .probe = ide_probe,
 };
 

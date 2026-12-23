@@ -278,10 +278,7 @@ static int32_t vga_text_probe(struct platform_device *pdev) {
 }
 
 static struct platform_driver vga_text_driver = {
-    .drv =
-        {
-            .name = "vga-text",
-        },
+    .drv = {.obj = {.name = "vga-text"}},
     .probe = vga_text_probe,
 };
 

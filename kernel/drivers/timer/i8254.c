@@ -227,10 +227,7 @@ static int32_t i8254_probe(struct platform_device *pdev) {
 }
 
 static struct platform_driver i8254_driver = {
-    .drv =
-        {
-            .name = "i8254",
-        },
+    .drv = {.obj = {.name = "i8254"}},
     .probe = i8254_probe,
 };
 

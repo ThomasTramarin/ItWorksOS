@@ -12,10 +12,11 @@ static struct object buses_object;
 struct object *bus_object(void) { return &buses_object; }
 
 int32_t __init bus_system_init(void) {
-
-  /* Object hierarcy init */
+  /* Object hierarchy init */
   KERR_TRY(object_init(&buses_object));
+
   buses_object.name = "buses";
+
   KERR_TRY(object_register(&buses_object, object_root()));
 
   return KERR_OK;
@@ -60,7 +61,7 @@ int32_t bus_add_device(struct bus *bus, struct device *dev) {
     if (!bus->match(dev, drv))
       continue;
 
-    pr_debug("device: probing driver '%s' for '%s'\n", drv->name,
+    pr_debug("device: probing driver '%s' for '%s'\n", drv->obj.name,
              dev->obj.name);
 
     int32_t ret = bus->probe(dev, drv);
@@ -68,13 +69,14 @@ int32_t bus_add_device(struct bus *bus, struct device *dev) {
     if (ret == KERR_OK) {
       dev->driver = drv;
 
-      pr_debug("device: bound '%s' to driver '%s'\n", dev->obj.name, drv->name);
+      pr_debug("device: bound '%s' to driver '%s'\n", dev->obj.name,
+               drv->obj.name);
 
       return KERR_OK;
     }
 
-    pr_debug("device: probe by driver '%s' for '%s' failed: %d\n", drv->name,
-             dev->obj.name, ret);
+    pr_debug("device: probe by driver '%s' for '%s' failed: %d\n",
+             drv->obj.name, dev->obj.name, ret);
   }
 
   return KERR_OK;
@@ -86,7 +88,8 @@ int32_t bus_add_driver(struct bus *bus, struct driver *drv) {
 
   list_insert_back(&bus->drivers, &drv->bus_node);
 
-  pr_debug("driver: registered '%s' on bus '%s'\n", drv->name, bus->obj.name);
+  pr_debug("driver: registered '%s' on bus '%s'\n", drv->obj.name,
+           bus->obj.name);
 
   struct list_node *dev_node;
   list_for_each(dev_node, &bus->devices) {
@@ -98,7 +101,7 @@ int32_t bus_add_driver(struct bus *bus, struct driver *drv) {
     if (!bus->match(dev, drv))
       continue;
 
-    pr_debug("device: probing driver '%s' for '%s'\n", drv->name,
+    pr_debug("device: probing driver '%s' for '%s'\n", drv->obj.name,
              dev->obj.name);
 
     int32_t ret = bus->probe(dev, drv);
@@ -106,13 +109,14 @@ int32_t bus_add_driver(struct bus *bus, struct driver *drv) {
     if (ret == KERR_OK) {
       dev->driver = drv;
 
-      pr_debug("device: bound '%s' to driver '%s'\n", dev->obj.name, drv->name);
+      pr_debug("device: bound '%s' to driver '%s'\n", dev->obj.name,
+               drv->obj.name);
 
       break;
     }
 
-    pr_debug("driver: probe by driver '%s' for '%s' failed: %d\n", drv->name,
-             dev->obj.name, ret);
+    pr_debug("driver: probe by driver '%s' for '%s' failed: %d\n",
+             drv->obj.name, dev->obj.name, ret);
   }
 
   return KERR_OK;

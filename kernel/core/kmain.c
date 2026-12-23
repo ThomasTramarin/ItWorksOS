@@ -43,7 +43,7 @@ void __noreturn kmain(uint32_t magic, paddr_t boot_info_phys) {
 
   KERR_TRY_OR_PANIC(bus_system_init());
   KERR_TRY_OR_PANIC(platform_init());
-
+  KERR_TRY_OR_PANIC(driver_system_init());
   KERR_TRY_OR_PANIC(device_system_init());
 
   KERR_TRY_OR_PANIC(initcalls_invoke_devdrv());
