@@ -30,6 +30,8 @@ struct device {
 
   /**
    * @brief Bus to which the device belongs
+   *
+   * NULL if the device is not managed by a bus
    */
   struct bus *bus;
 
@@ -56,20 +58,48 @@ struct device {
 /**
  * @brief Register a device in the kernel device model
  *
- * Registers the device with the bus specified by @p dev->bus
- * The bus then attempts to match the device with a compatible driver
+ * Registers the device as a child of the specified parent in the object
+ * hierarchy.
  *
- * @pre @p dev->bus must be valid
+ * If the device belongs to a bus, it is also added to that bus, which attempts
+ * to match it with a compatible driver.
+ *
+ * @pre @p dev has been initialized with device_init().
+ * @pre @p dev->obj.name has been assigned.
+ * @pre @p dev is not already registered.
  *
  * @param dev Device to register
  * @return KERR_OK on success or a negative kernel error code
  */
 int32_t device_register(struct device *dev, struct device *parent);
 
+/**
+ * @brief Get the device root object
+ *
+ * Returns the root object of the device hierarchy. All devices without an
+ * explicit parent are registered under this object.
+ *
+ * @return Pointer to the device root object
+ */
 struct object *device_object(void);
 
+/**
+ * @brief Initialize the device subsystem
+ *
+ * @return KERR_OK on success or a negative kernel error code
+ */
 int32_t device_system_init(void);
 
+/**
+ * @brief Initialize a device
+ *
+ * Initializes the embedded kernel object and device-specific fields.
+ * Resets the bus, driver and driver data pointers to NULL, and
+ * initializes the bus node.
+ *
+ * @param dev Device to initialize
+ * @return KERR_OK on success or a negative kernel error code
+ */
 int32_t device_init(struct device *dev);
 
 #endif

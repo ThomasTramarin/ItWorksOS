@@ -2,20 +2,32 @@
 #define DEVICE_BUS_H
 
 #include <base/stdbool.h>
+#include <kernel/object.h>
 #include <klib/list.h>
+
+/**
+ * @file bus.h
+ * @brief Device bus management
+ *
+ * Provides the generic bus abstraction used to associate devices with
+ * drivers and manage their matching and probing.
+ *
+ * All registered buses are attached as children of the global bus root
+ * object, accessible through bus_object().
+ */
 
 struct device;
 struct driver;
 
 /**
- * @brief Generic bus type structure
+ * @brief Generic bus structure
  *
  * A bus maintains the devices and drivers associated with it.
- * The bus is responsible for matching devices with compatible drivers and
- * initiating device probing.
+ * It is responsible for matching compatible drivers with devices
+ * and initiating the device probing process.
  */
 struct bus {
-  const char *name;
+  struct object obj;
 
   struct list drivers;
   struct list devices;
@@ -23,55 +35,52 @@ struct bus {
   /**
    * @brief Match a device with a compatible driver
    *
-   * The match function takes a device and a driver and, based on the bus
-   * matching logic, returns true if the driver is compatible with the device or
-   * false otherwise.
+   * Determines whether a driver is compatible with a device according
+   * to the bus-specific matching rules.
    *
-   * For example, a matching logic could compare the driver name with the device
-   * name and return true if they are equal.
+   * This function is called when either a device or a driver is added
+   * to the bus.
    *
-   * This function is called when registering either a driver or a device
+   * @param dev Device to match
+   * @param drv Driver to match
+   * @return true if the driver matches the device, false otherwise
    */
   bool (*match)(struct device *dev, struct driver *drv);
 
   /**
    * @brief Probe a device with a driver
    *
-   * Called after a driver has been successfully matched with a device.
+   * Initiates the probing process after a successful match.
+   * The bus may perform bus-specific preparation before invoking
+   * the driver's probe callback.
    *
-   * The bus may perform any bus-specific preparation required before invoking
-   * the driver's probe function
-   *
-   * The probe function should return zero on success or a negative * error code
-   * on failure.
+   * @param dev Device to probe
+   * @param drv Driver to use for probing
+   * @return KERR_OK on success or a negative kernel error code
    */
   int32_t (*probe)(struct device *dev, struct driver *drv);
-
-  /**
-   * @brief Intrusive bus node (global bus registration)
-   *
-   */
-  struct list_node node;
 };
 
 /**
- * @brief Initialize bus
+ * @brief Initialize a bus
  *
- * Initializes the internal device and driver lists of the bus.
+ * Initializes the embedded kernel object and the device and driver lists.
+ * The object's name and operations remain unchanged.
  *
- * @param bus The bus to initialize
+ * @param bus Bus to initialize
+ * @return KERR_OK on success or -KERR_INVAL if @p bus is NULL, or a
+ *         negative error code from object_init().
  */
-static inline void bus_init(struct bus *bus) {
-  list_init(&bus->devices);
-  list_init(&bus->drivers);
-}
+int32_t bus_init(struct bus *bus);
 
 /**
  * @brief Register a bus
  *
- * Adds the bus to the global list of registered buses.
+ * Registers the bus as a child of the global bus root object
+ * in the object hierarchy.
  *
  * @pre @p bus has been initialized with bus_init().
+ * @pre @p bus.obj->name must be set.
  * @pre @p bus is not already registered.
  *
  * @param bus Bus to register
@@ -82,13 +91,13 @@ int32_t bus_register(struct bus *bus);
 /**
  * @brief Add a device to a bus
  *
- * Associates the device with the specified bus and attempts to find a
- * compatible driver for it (through bus->match()). If found, calls bus->probe()
- * (which internally invokes drv->probe()) to associate the driver to the
- * device.
+ * Associates a device with the specified bus and attempts to find
+ * a compatible driver. If a matching driver is found, initiates
+ * the device probing process.
  *
- * @pre @p bus is already registered
- * @pre @p dev is not already registered on a bus
+ * @pre @p bus is registered.
+ * @pre @p dev is registered in the device model.
+ * @pre @p dev is not already associated with a bus.
  *
  * @param bus Bus to add the device to
  * @param dev Device to add
@@ -99,18 +108,38 @@ int32_t bus_add_device(struct bus *bus, struct device *dev);
 /**
  * @brief Add a driver to a bus
  *
- * Associates the driver with the specified bus.
- * The function iterates over each device currently registered on the bus,
- * attempting to match driver with each device. If a compatible device is found,
- * the bus initiates the device probing process.
+ * Associates a driver with the specified bus and attempts to match
+ * it with devices already registered on that bus.
  *
- * @pre @p bus is already registered
- * @pre @p drv is not already registered on a bus
+ * For each compatible device that is not already bound to a driver,
+ * initiates the device probing process.
+ *
+ * @pre @p bus is registered.
+ * @pre @p drv is not already associated with a bus.
  *
  * @param bus Bus to add the driver to
  * @param drv Driver to add
  * @return KERR_OK on success or a negative kernel error code
  */
 int32_t bus_add_driver(struct bus *bus, struct driver *drv);
+
+/**
+ * @brief Get the global bus root object
+ *
+ * Returns the object under which all registered buses are attached.
+ *
+ * @return Pointer to the global bus root object
+ */
+struct object *bus_object(void);
+
+/**
+ * @brief Initialize the bus subsystem
+ *
+ * Initializes and registers the global bus root object in the
+ * kernel object hierarchy.
+ *
+ * @return KERR_OK on success or a negative kernel error code
+ */
+int32_t bus_system_init(void);
 
 #endif

@@ -62,6 +62,21 @@ typedef enum kerror kerror_t;
   } while (0)
 
 /**
+ * @brief Execute an operation and panic if it fails
+ *
+ * Intended for operations whose failure prevents the kernel from
+ * continuing execution, such as essential subsystem initialization.
+ *
+ * @param expr Expression returning a signed integer
+ */
+#define KERR_TRY_OR_PANIC(expr)                                                \
+  do {                                                                         \
+    int32_t __ret = (expr);                                                    \
+    if (__ret < 0)                                                             \
+      panic("Operation failed: [%s] (%d)", #expr, __ret);                      \
+  } while (0)
+
+/**
  * @brief Check whether an integer return value represents an error
  * @param ret Signed integer return value
  */

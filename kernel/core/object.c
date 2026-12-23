@@ -6,6 +6,7 @@
 #include <klib/list.h>
 #include <klib/refcount.h>
 #include <klib/string.h>
+#include <log/printk.h>
 
 static struct object_ops root_object_ops = {
 
@@ -44,8 +45,6 @@ int32_t object_init(struct object *obj) {
   list_init(&obj->children);
   list_node_init(&obj->sibling_node);
 
-  obj->name = NULL;
-  obj->ops = NULL;
   obj->state = OBJECT_STATE_INITIALIZED;
 
   rc_init(&obj->rc, object_rc_free);
@@ -87,9 +86,8 @@ int32_t object_put(struct object *obj) {
   return KERR_OK;
 }
 
-int32_t object_register(struct object *obj, struct object *parent,
-                        const char *name) {
-  if (!obj || !parent || !name)
+int32_t object_register(struct object *obj, struct object *parent) {
+  if (!obj || !obj->name || !parent)
     return -KERR_INVAL;
 
   /* Acquire references */
@@ -111,20 +109,21 @@ int32_t object_register(struct object *obj, struct object *parent,
   list_for_each(node, &parent->children) {
     struct object *child = container_of(node, struct object, sibling_node);
 
-    if (strcmp(name, child->name) == 0) {
+    if (strcmp(obj->name, child->name) == 0) {
       err = -KERR_EXISTS;
       goto error_locked;
     }
   }
 
   obj->parent = parent;
-  obj->name = name;
 
   list_insert_back(&parent->children, &obj->sibling_node);
 
   obj->state = OBJECT_STATE_REGISTERED;
 
   arch_local_irq_restore(flags);
+
+  pr_info("object: registered '%s' under '%s'\n", obj->name, parent->name);
 
   return KERR_OK;
 

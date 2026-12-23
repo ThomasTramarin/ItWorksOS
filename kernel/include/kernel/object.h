@@ -70,6 +70,7 @@ struct object {
  * reference count.
  *
  * The initial reference is owned by the caller.
+ * The name and ops fields remain unchanged to allow static configuration.
  *
  * @param obj Object to initialize
  * @return KERR_OK on success or a negative kernel error code
@@ -126,15 +127,14 @@ struct object *object_root(void);
  * The object and its parent acquire references to maintain their
  * respective lifetimes while the hierarchical relationship exists.
  *
- * The name must be unique among the parent's children.
+ * The object's name must be set before registration and must be
+ * unique among the parent's children.
  *
  * @param obj Object to register
  * @param parent Parent object
- * @param name Name to assign to the object
  * @return KERR_OK on success or a negative kernel error code
  */
-int32_t object_register(struct object *obj, struct object *parent,
-                        const char *name);
+int32_t object_register(struct object *obj, struct object *parent);
 
 /**
  * @brief Unregisters an object from the object hierarchy.

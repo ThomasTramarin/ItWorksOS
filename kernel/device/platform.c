@@ -28,7 +28,7 @@ static int32_t platform_probe(struct device *dev, struct driver *drv) {
  * not belong to a discoverable bus.
  */
 struct bus platform_bus = {
-    .name = "platform", .match = platform_match, .probe = platform_probe};
+    .obj.name = "platform", .match = platform_match, .probe = platform_probe};
 
 int32_t __init platform_init(void) {
 

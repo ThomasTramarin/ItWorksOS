@@ -5,6 +5,7 @@
 #include <base/compiler.h>
 #include <base/sections.h>
 #include <boot/boot_info.h>
+#include <device/bus.h>
 #include <device/platform.h>
 #include <irq/irq.h>
 #include <kernel/boot.h>
@@ -20,9 +21,9 @@
 #include <process/process.h>
 
 void __noreturn kmain(uint32_t magic, paddr_t boot_info_phys) {
-  arch_early_console_init();
-  syslog_init();
-  object_system_init();
+  KERR_TRY_OR_PANIC(arch_early_console_init());
+  KERR_TRY_OR_PANIC(syslog_init());
+  KERR_TRY_OR_PANIC(object_system_init());
 
   struct boot_info *info = (struct boot_info *)PHYS_TO_VIRT(boot_info_phys);
   boot_init(info);
@@ -37,23 +38,17 @@ void __noreturn kmain(uint32_t magic, paddr_t boot_info_phys) {
 
   arch_init();
 
-  if (irq_init() < 0) {
-    panic("Failed to initialize the IRQ generic subsystem");
-  }
+  KERR_TRY_OR_PANIC(irq_init());
+  KERR_TRY_OR_PANIC(arch_irqchip_init());
 
-  if (arch_irqchip_init() < 0) {
-    panic("Failed to initialize the architecture-specific IRQ chip");
-  }
+  KERR_TRY_OR_PANIC(bus_system_init());
+  KERR_TRY_OR_PANIC(platform_init());
 
-  if (platform_init() < 0) {
-    panic("Failed to initialize platform bus");
-  }
+  KERR_TRY_OR_PANIC(device_system_init());
 
-  device_system_init();
+  KERR_TRY_OR_PANIC(initcalls_invoke_devdrv());
 
-  initcalls_invoke_devdrv();
-
-  pid_init();
+  KERR_TRY_OR_PANIC(pid_init());
 
   struct process *system_proc = process_create("system");
   if (KERR_PTR_IS_ERR(system_proc)) {
