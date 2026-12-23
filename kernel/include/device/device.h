@@ -2,6 +2,7 @@
 #define DEVICE_DEVICE_H
 
 #include <base/stddef.h>
+#include <kernel/object.h>
 #include <klib/list.h>
 
 struct bus;
@@ -13,16 +14,19 @@ struct driver;
  * Represents a device registered in the kernel device model
  */
 struct device {
-  /**
-   * @brief Device name
-   */
-  const char *name;
+  struct object obj;
 
   /**
-   * @brief Device instance identifier
-   * Used to distinguish multiple instances of devices with the same name.
+   * @brief Device type
+   *
+   * Identifies the device family and can be used by the bus
+   * to match the device with a compatible driver.
+   *
+   * The device instance name is stored in obj.name
+   * (e.g. "ide0"), while type identifies its family
+   * (e.g. "ide").
    */
-  uint32_t id;
+  const char *type;
 
   /**
    * @brief Bus to which the device belongs
@@ -60,6 +64,12 @@ struct device {
  * @param dev Device to register
  * @return KERR_OK on success or a negative kernel error code
  */
-int32_t device_register(struct device *dev);
+int32_t device_register(struct device *dev, struct device *parent);
+
+struct object *device_object(void);
+
+int32_t device_system_init(void);
+
+int32_t device_init(struct device *dev);
 
 #endif

@@ -250,7 +250,7 @@ static int32_t vga_text_probe(struct platform_device *pdev) {
   if (KERR_PTR_IS_ERR(dev_priv))
     return KERR_PTR_ERR(dev_priv);
 
-  dev_priv->con.name = pdev->dev.name;
+  dev_priv->con.name = pdev->dev.obj.name;
   dev_priv->con.cursor_x = 0;
   dev_priv->con.cursor_y = 0;
   dev_priv->con.width = 80;

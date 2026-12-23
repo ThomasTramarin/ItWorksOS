@@ -73,6 +73,7 @@ int32_t platform_driver_register(struct platform_driver *pdrv);
  * @param pdev Platform device
  * @return KERR_OK on success or a negative kernel error code
  */
-int32_t platform_device_register(struct platform_device *pdev);
+int32_t platform_device_register(struct platform_device *pdev,
+                                 struct device *parent);
 
 #endif

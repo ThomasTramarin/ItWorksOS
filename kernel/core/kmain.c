@@ -49,6 +49,8 @@ void __noreturn kmain(uint32_t magic, paddr_t boot_info_phys) {
     panic("Failed to initialize platform bus");
   }
 
+  device_system_init();
+
   initcalls_invoke_devdrv();
 
   pid_init();

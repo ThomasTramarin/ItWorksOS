@@ -36,8 +36,11 @@ static struct resource ide_resources[] = {
 static struct platform_device ide_device = {
     .dev =
         {
-            .name = "ide",
-            .id = 0,
+            .obj =
+                {
+                    .name = "ide",
+                },
+            .type = "ide",
         },
     .resources = ide_resources,
     .resource_count = sizeof(ide_resources) / sizeof(ide_resources[0]),
@@ -49,7 +52,7 @@ static int32_t __init ide_device_init(void) {
   ide_resources[2].irq.map = pic_map;
   ide_resources[5].irq.map = pic_map;
 
-  return platform_device_register(&ide_device);
+  return platform_device_register(&ide_device, NULL);
 }
 
 INITCALL(INIT_DEVDRV, ide_device_init);

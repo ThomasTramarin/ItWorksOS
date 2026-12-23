@@ -25,8 +25,8 @@ int32_t bus_register(struct bus *bus) {
 int32_t bus_add_device(struct bus *bus, struct device *dev) {
   if (!bus || !dev)
     return -KERR_INVAL;
-  pr_debug("device: registered '%s-%d' on bus '%s'\n", dev->name, dev->id,
-           bus->name);
+
+  pr_debug("device: registered '%s' on bus '%s'\n", dev->obj.name, bus->name);
 
   list_insert_back(&bus->devices, &dev->bus_node);
 
@@ -37,22 +37,21 @@ int32_t bus_add_device(struct bus *bus, struct device *dev) {
     if (!bus->match(dev, drv))
       continue;
 
-    pr_debug("device: probing driver '%s' for '%s-%d'\n", drv->name, dev->name,
-             dev->id);
+    pr_debug("device: probing driver '%s' for '%s'\n", drv->name,
+             dev->obj.name);
 
     int32_t ret = bus->probe(dev, drv);
 
     if (ret == KERR_OK) {
       dev->driver = drv;
 
-      pr_debug("device: bound '%s-%d' to driver '%s'\n", dev->name, dev->id,
-               drv->name);
+      pr_debug("device: bound '%s' to driver '%s'\n", dev->obj.name, drv->name);
 
       return KERR_OK;
     }
 
-    pr_debug("device: probe by driver '%s' for '%s-%d' failed: %d\n", drv->name,
-             dev->name, dev->id, ret);
+    pr_debug("device: probe by driver '%s' for '%s' failed: %d\n", drv->name,
+             dev->obj.name, ret);
   }
 
   return KERR_OK;
@@ -76,22 +75,21 @@ int32_t bus_add_driver(struct bus *bus, struct driver *drv) {
     if (!bus->match(dev, drv))
       continue;
 
-    pr_debug("device: probing driver '%s' for '%s-%d'\n", drv->name, dev->name,
-             dev->id);
+    pr_debug("device: probing driver '%s' for '%s'\n", drv->name,
+             dev->obj.name);
 
     int32_t ret = bus->probe(dev, drv);
 
     if (ret == KERR_OK) {
       dev->driver = drv;
 
-      pr_debug("device: bound '%s-%d' to driver '%s'\n", dev->name, dev->id,
-               drv->name);
+      pr_debug("device: bound '%s' to driver '%s'\n", dev->obj.name, drv->name);
 
       break;
     }
 
-    pr_debug("device: probe by driver '%s' for '%s-%d' failed: %d\n", drv->name,
-             dev->name, dev->id, ret);
+    pr_debug("device: probe by driver '%s' for '%s' failed: %d\n", drv->name,
+             dev->obj.name, ret);
   }
 
   return KERR_OK;

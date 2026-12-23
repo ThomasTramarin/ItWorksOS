@@ -170,7 +170,7 @@ static int32_t i8254_probe(struct platform_device *pdev) {
     return KERR_PTR_ERR(dev_priv);
 
   dev_priv->timer.mode = TIMER_DEVICE_MODE_DISABLED;
-  dev_priv->timer.name = pdev->dev.name;
+  dev_priv->timer.name = pdev->dev.obj.name;
   dev_priv->timer.min_delta_ns = I8254_MIN_DELTA_NS;
   dev_priv->timer.max_delta_ns = I8254_MAX_DELTA_NS;
   dev_priv->timer.start_periodic = i8254_timer_start_periodic;

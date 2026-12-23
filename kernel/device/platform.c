@@ -5,10 +5,10 @@
 #include <klib/string.h>
 
 static bool platform_match(struct device *dev, struct driver *drv) {
-  if (!dev || !drv || !dev->name || !drv->name)
+  if (!dev || !drv || !dev->type || !drv->name)
     return false;
 
-  return (strcmp(dev->name, drv->name) == 0);
+  return strcmp(dev->type, drv->name) == 0;
 }
 
 static int32_t platform_probe(struct device *dev, struct driver *drv) {
@@ -46,11 +46,14 @@ int32_t platform_driver_register(struct platform_driver *pdrv) {
   return driver_register(&pdrv->drv);
 }
 
-int32_t platform_device_register(struct platform_device *pdev) {
+int32_t platform_device_register(struct platform_device *pdev,
+                                 struct device *parent) {
   if (!pdev)
     return -KERR_INVAL;
 
+  KERR_TRY(device_init(&pdev->dev));
+
   pdev->dev.bus = &platform_bus;
 
-  return device_register(&pdev->dev);
+  return device_register(&pdev->dev, parent);
 }
