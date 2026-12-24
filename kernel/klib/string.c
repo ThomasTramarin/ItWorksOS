@@ -1,7 +1,9 @@
+#include <kernel/debug.h>
 #include <klib/memory.h>
 #include <klib/string.h>
 
 size_t strlen(const char *str) {
+  ASSERT(str != NULL);
   const char *s = str;
 
   while (*s)
@@ -11,6 +13,9 @@ size_t strlen(const char *str) {
 }
 
 int strcmp(const char *str1, const char *str2) {
+  ASSERT(str1 != NULL);
+  ASSERT(str2 != NULL);
+
   while (*str1 && (*str1 == *str2)) {
     str1++;
     str2++;
@@ -20,6 +25,9 @@ int strcmp(const char *str1, const char *str2) {
 }
 
 int strncmp(const char *str1, const char *str2, size_t n) {
+  ASSERT(str1 != NULL);
+  ASSERT(str2 != NULL);
+
   while (n > 0 && *str1 && (*str1 == *str2)) {
     str1++;
     str2++;
@@ -33,6 +41,9 @@ int strncmp(const char *str1, const char *str2, size_t n) {
 }
 
 char *strcpy(char *dst, const char *src) {
+  ASSERT(dst != NULL);
+  ASSERT(src != NULL);
+
   size_t len =
       strlen(src) + 1; // +1 because strlen does not count the null terminator
 
@@ -42,6 +53,9 @@ char *strcpy(char *dst, const char *src) {
 }
 
 char *strncpy(char *dst, const char *src, size_t n) {
+  ASSERT(dst != NULL);
+  ASSERT(src != NULL);
+
   char *ret = dst;
 
   // copy characters
@@ -59,6 +73,8 @@ char *strncpy(char *dst, const char *src, size_t n) {
 }
 
 char *strchr(const char *str, int c) {
+  ASSERT(str != NULL);
+
   while (*str) {
     if (*str == (char)c)
       return (char *)str;
@@ -73,6 +89,8 @@ char *strchr(const char *str, int c) {
 }
 
 char *strrchr(const char *str, int c) {
+  ASSERT(str != NULL);
+
   const char *last = NULL;
 
   while (*str) {
@@ -86,4 +104,18 @@ char *strrchr(const char *str, int c) {
     return (char *)str;
 
   return (char *)last;
+}
+
+char *strrev(char *str) {
+  ASSERT(str != NULL);
+
+  size_t len = strlen(str);
+
+  for (size_t i = 0; i < len / 2; i++) {
+    char tmp = str[i];
+    str[i] = str[len - i - 1];
+    str[len - i - 1] = tmp;
+  }
+
+  return str;
 }

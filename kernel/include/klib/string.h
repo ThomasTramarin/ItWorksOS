@@ -47,4 +47,9 @@ char *strchr(const char *str, int c);
  */
 char *strrchr(const char *str, int c);
 
+/**
+ * @brief Reverse a string in place.
+ */
+char *strrev(char *str);
+
 #endif
