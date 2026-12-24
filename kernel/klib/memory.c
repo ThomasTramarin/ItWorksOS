@@ -1,6 +1,9 @@
+#include <kernel/debug.h>
 #include <klib/memory.h>
 
 void *memset(void *dst, int val, size_t n) {
+  ASSERT(dst != NULL);
+
   uint8_t *d = dst;
   uint8_t v = (uint8_t)val;
 
@@ -11,6 +14,9 @@ void *memset(void *dst, int val, size_t n) {
 }
 
 void *memcpy(void *dst, const void *src, size_t n) {
+  ASSERT(dst != NULL);
+  ASSERT(src != NULL);
+
   uint8_t *d = dst;
   const uint8_t *s = src;
 
@@ -21,6 +27,9 @@ void *memcpy(void *dst, const void *src, size_t n) {
 }
 
 int memcmp(const void *src1, const void *src2, size_t n) {
+  ASSERT(src1 != NULL);
+  ASSERT(src2 != NULL);
+
   const uint8_t *s1 = src1;
   const uint8_t *s2 = src2;
 
@@ -34,6 +43,8 @@ int memcmp(const void *src1, const void *src2, size_t n) {
 }
 
 void *memmove(void *dst, const void *src, size_t n) {
+  ASSERT(src != NULL);
+  ASSERT(dst != NULL);
   uint8_t *d = dst;
   const uint8_t *s = src;
 
@@ -52,6 +63,7 @@ void *memmove(void *dst, const void *src, size_t n) {
 }
 
 void *memchr(const void *src, int val, size_t n) {
+  ASSERT(src != NULL);
   const uint8_t *p = src;
   uint8_t v = (uint8_t)val;
 
