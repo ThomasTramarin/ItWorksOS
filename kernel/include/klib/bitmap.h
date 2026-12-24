@@ -31,7 +31,7 @@ void bitmap_clear(struct bitmap *bm, size_t bitpos);
 /**
  * @brief Returns true if the specified bit is set
  */
-bool bitmap_test(const struct bitmap *bp, size_t bitpos);
+bool bitmap_test(const struct bitmap *bm, size_t bitpos);
 
 /**
  * @brief Find the first cleared bit
