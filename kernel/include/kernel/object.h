@@ -155,4 +155,13 @@ int32_t object_register(struct object *obj, struct object *parent);
  */
 int32_t object_unregister(struct object *obj);
 
+/**
+ * @brief Release function for statically allocated objects
+ *
+ * @param obj
+ */
+static inline void object_release_fn_static_alloc(struct object *obj) {
+  (void)obj;
+}
+
 #endif

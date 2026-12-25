@@ -5,6 +5,7 @@
 #include <device/driver.h>
 #include <kernel/error.h>
 #include <kernel/object.h>
+#include <klib/list.h>
 #include <log/printk.h>
 
 static struct object buses_object;
@@ -26,6 +27,9 @@ int32_t bus_init(struct bus *bus) {
   if (!bus)
     return -KERR_INVAL;
 
+  /*
+   * Here the caller acquires the first referece of the bus
+   */
   KERR_TRY(object_init(&bus->obj));
 
   list_init(&bus->devices);
@@ -38,11 +42,39 @@ int32_t bus_register(struct bus *bus) {
   if (!bus || !bus->obj.name || !bus->match || !bus->probe)
     return -KERR_INVAL;
 
+  /*
+   * The function gets another reference to maintain the parent-child hierarchy
+   */
   KERR_TRY(object_register(&bus->obj, bus_object()));
 
   pr_debug("bus: registered '%s'\n", bus->obj.name);
 
   return KERR_OK;
+}
+
+int32_t bus_unregister(struct bus *bus) {
+  if (!bus || bus->obj.state != OBJECT_STATE_REGISTERED)
+    return -KERR_INVAL;
+
+  /*
+   * A bus with devices or drivers  cannot be unregistered
+   */
+  if (!list_empty(&bus->devices) || !list_empty(&bus->drivers))
+    return -KERR_BUSY;
+
+  /*
+   * Release the reference obtained by bus_register() and remove it from the
+   * object hierarcy. Now the ref count is 1
+   */
+  KERR_TRY(object_unregister(&bus->obj));
+
+  pr_debug("bus: unregistered '%s'", bus->obj.name);
+
+  /*
+   * Release the caller's initial reference.
+   * This may invoke bus_release() if no other references exist.
+   */
+  return object_put(&bus->obj);
 }
 
 int32_t bus_add_device(struct bus *bus, struct device *dev) {

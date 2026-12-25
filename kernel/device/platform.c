@@ -3,6 +3,7 @@
 #include <device/bus.h>
 #include <device/platform.h>
 #include <kernel/error.h>
+#include <kernel/object.h>
 #include <klib/string.h>
 
 static bool platform_match(struct device *dev, struct driver *drv) {
@@ -22,14 +23,21 @@ static int32_t platform_probe(struct device *dev, struct driver *drv) {
   return pdrv->probe(pdev);
 }
 
+static struct object_ops platform_bus_ops = {
+    /* Platform bus is statically allocated */
+    .release = object_release_fn_static_alloc,
+};
+
 /**
  * @brief Platform bus
  *
  * Virtual bus to manage devices that are directly provided by the system and
  * do not belong to a discoverable bus.
  */
-struct bus platform_bus = {
+static struct bus platform_bus = {
     .obj.name = "platform",
+    .obj.ops = &platform_bus_ops,
+
     .match = platform_match,
     .probe = platform_probe,
 };
