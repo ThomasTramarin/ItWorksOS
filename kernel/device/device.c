@@ -18,26 +18,6 @@ int32_t __init device_system_init(void) {
   return KERR_OK;
 }
 
-int32_t device_register(struct device *dev, struct device *parent) {
-  if (!dev || !dev->type || !dev->obj.name)
-    return -KERR_INVAL;
-
-  struct object *parent_obj = parent ? &parent->obj : device_object();
-
-  KERR_TRY(object_register(&dev->obj, parent_obj));
-
-  if (dev->bus) {
-    int32_t ret = bus_add_device(dev->bus, dev);
-
-    if (ret < 0) {
-      object_unregister(&dev->obj);
-      return ret;
-    }
-  }
-
-  return KERR_OK;
-}
-
 int32_t device_init(struct device *dev) {
   if (!dev)
     return -KERR_INVAL;
@@ -51,4 +31,35 @@ int32_t device_init(struct device *dev) {
   list_node_init(&dev->bus_node);
 
   return KERR_OK;
+}
+
+int32_t device_register(struct device *dev, struct device *parent) {
+  struct object *parent_obj;
+  int32_t ret;
+
+  if (!dev || !dev->type || !dev->obj.name)
+    return -KERR_INVAL;
+
+  parent_obj = parent ? &parent->obj : device_object();
+
+  KERR_TRY(object_register(&dev->obj, parent_obj));
+
+  if (!dev->bus)
+    return KERR_OK;
+
+  ret = object_get(&dev->bus->obj);
+  if (ret < 0)
+    goto failed;
+
+  ret = bus_add_device(dev->bus, dev);
+  if (ret < 0) {
+    object_put(&dev->bus->obj);
+    goto failed;
+  }
+
+  return KERR_OK;
+
+failed:
+  object_unregister(&dev->obj);
+  return ret;
 }
