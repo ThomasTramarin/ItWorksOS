@@ -54,6 +54,7 @@
 
 struct vga_text_priv {
   struct console con;
+
   uint16_t *buffer; /* VGA text MMIO buffer */
 
   uint32_t port_base;
@@ -228,6 +229,13 @@ static int32_t vga_text_console_set_cursor_visible(struct console *con,
   return KERR_OK;
 }
 
+static const struct console_ops con_ops = {
+    .write = vga_text_console_write,
+    .clear = vga_text_console_clear,
+    .set_cursor_position = vga_text_console_set_cursor_position,
+    .set_cursor_visible = vga_text_console_set_cursor_visible,
+};
+
 static int32_t vga_text_probe(struct platform_device *pdev) {
 
   struct resource *mmio_res = resource_get(
@@ -245,22 +253,20 @@ static int32_t vga_text_probe(struct platform_device *pdev) {
   if (RESOURCE_MMIO_SIZE(mmio_res) != VGA_TEXT_80X25_SIZE)
     return -KERR_NOSUP;
 
-  struct vga_text_priv *dev_priv = kmalloc(sizeof(struct vga_text_priv));
+  struct vga_text_priv *dev_priv = kzalloc(sizeof(struct vga_text_priv));
 
   if (KERR_PTR_IS_ERR(dev_priv))
     return KERR_PTR_ERR(dev_priv);
 
   dev_priv->con.name = pdev->dev.obj.name;
+  dev_priv->con.ops = &con_ops;
   dev_priv->con.cursor_x = 0;
   dev_priv->con.cursor_y = 0;
   dev_priv->con.width = 80;
   dev_priv->con.height = 25;
+
   dev_priv->buffer = (uint16_t *)PHYS_TO_VIRT(mmio_res->mmio.start);
   dev_priv->port_base = port_res->port.start;
-  dev_priv->con.write = vga_text_console_write;
-  dev_priv->con.clear = vga_text_console_clear;
-  dev_priv->con.set_cursor_position = vga_text_console_set_cursor_position;
-  dev_priv->con.set_cursor_visible = vga_text_console_set_cursor_visible;
 
   pdev->dev.driver_data = dev_priv;
 

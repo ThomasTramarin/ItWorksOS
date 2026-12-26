@@ -64,14 +64,19 @@ static int32_t early_vga_set_cursor_visible(struct console *con, bool visible) {
   return early_vga_nosup();
 }
 
-static struct console early_vga_console = {
-    .name = "early-vga",
-    .width = VGA_WIDTH,
-    .height = VGA_HEIGHT,
+static const struct console_ops con_ops = {
     .write = early_vga_write,
     .clear = early_vga_clear,
     .set_cursor_position = early_vga_set_cursor_position,
     .set_cursor_visible = early_vga_set_cursor_visible,
+};
+
+static struct console early_vga_console = {
+    .name = "early-vga",
+    .dev = NULL,
+    .width = VGA_WIDTH,
+    .height = VGA_HEIGHT,
+    .ops = &con_ops,
 };
 
 void arch_early_console_init(void) { console_register(&early_vga_console); }

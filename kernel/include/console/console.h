@@ -1,11 +1,14 @@
 #ifndef CONSOLE_CONSOLE_H
 #define CONSOLE_CONSOLE_H
 
-#include <base/bit.h>
 #include <base/stdbool.h>
 #include <base/stddef.h>
 
 #define CONSOLE_TAB_SIZE 4
+
+struct device;
+struct console;
+struct console_ops;
 
 /**
  * @brief Console abstraction (text-based output interface)
@@ -24,6 +27,18 @@ struct console {
    * @brief Console name identifier
    */
   const char *name;
+
+  /**
+   * @brief Device pointer
+   * Set if the console is created by a driver for a specific device.
+   * On registration, the subsystem takes a reference of the device with
+   * object_get() and releases it on unregistration.
+   *
+   * If the console is not associated with a device, it is set to NULL.
+   */
+  struct device *dev;
+
+  /* PROPERTIES */
 
   /**
    * @brief Number of characters in a row
@@ -49,6 +64,11 @@ struct console {
    */
   uint32_t cursor_y;
 
+  /* OPERATIONS */
+  const struct console_ops *ops;
+};
+
+struct console_ops {
   /**
    * @brief Write a string to the output screen
    *
@@ -91,6 +111,8 @@ struct console {
    */
   int32_t (*set_cursor_visible)(struct console *con, bool visible);
 };
+
+/* SUBSYSTEM FUNCTIONS */
 
 int32_t console_register(struct console *con);
 int32_t console_replace(struct console *con);
