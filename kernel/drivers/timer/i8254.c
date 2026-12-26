@@ -10,7 +10,7 @@
 #include <kernel/error.h>
 #include <kernel/initcall.h>
 #include <mm/kheap.h>
-#include <time/timer_device.h>
+#include <time/clockevent.h>
 
 /**
  * @brief Legacy PIT (Programmable Interval Timer) driver (Intel 8254)
@@ -58,23 +58,23 @@
  * The device's @p driver_data points to an instance of this struct
  */
 struct i8254_priv {
-  struct timer_device timer;
+  struct clockevent clockevent;
   uint32_t port_base;
   irq_t irq;
 };
 
-static int32_t i8254_timer_start_periodic(struct timer_device *timer,
-                                          uint64_t period_ns) {
+static int32_t i8254_clockevent_start_periodic(struct clockevent *event,
+                                               uint64_t period_ns) {
 
-  if (!timer)
+  if (!event)
     return -KERR_INVAL;
 
-  if (period_ns < timer->min_delta_ns || period_ns > timer->max_delta_ns)
+  if (period_ns < event->min_delta_ns || period_ns > event->max_delta_ns)
     return -KERR_RANGE;
 
   uint64_t pit_counter = (period_ns * I8254_BASE_FREQ) / NS_PER_SEC;
 
-  struct i8254_priv *priv = container_of(timer, struct i8254_priv, timer);
+  struct i8254_priv *priv = container_of(event, struct i8254_priv, clockevent);
 
   arch_irqflags_t interrupt_state = arch_local_irq_save();
 
@@ -87,25 +87,31 @@ static int32_t i8254_timer_start_periodic(struct timer_device *timer,
   arch_port_write8(priv->port_base + I8254_CH0_OFFSET,
                    (uint8_t)((pit_counter >> 8) & 0xFF));
 
-  KERR_TRY(irq_enable(priv->irq));
-  timer->mode = TIMER_DEVICE_MODE_PERIODIC;
+  int32_t ret = irq_enable(priv->irq);
+
+  if (ret < 0) {
+    arch_local_irq_restore(interrupt_state);
+    return ret;
+  }
+
+  event->mode = CLOCKEVENT_MODE_PERIODIC;
 
   arch_local_irq_restore(interrupt_state);
 
   return KERR_OK;
 }
 
-static int32_t i8254_timer_start_oneshot(struct timer_device *timer,
-                                         uint64_t delta_ns) {
-  if (!timer)
+static int32_t i8254_clockevent_start_oneshot(struct clockevent *event,
+                                              uint64_t delta_ns) {
+  if (!event)
     return -KERR_INVAL;
 
-  if (delta_ns < timer->min_delta_ns || delta_ns > timer->max_delta_ns)
+  if (delta_ns < event->min_delta_ns || delta_ns > event->max_delta_ns)
     return -KERR_RANGE;
 
   uint64_t pit_counter = (delta_ns * I8254_BASE_FREQ) / NS_PER_SEC;
 
-  struct i8254_priv *priv = container_of(timer, struct i8254_priv, timer);
+  struct i8254_priv *priv = container_of(event, struct i8254_priv, clockevent);
 
   arch_irqflags_t interrupt_state = arch_local_irq_save();
 
@@ -118,29 +124,46 @@ static int32_t i8254_timer_start_oneshot(struct timer_device *timer,
   arch_port_write8(priv->port_base + I8254_CH0_OFFSET,
                    (uint8_t)((pit_counter >> 8) & 0xFF));
 
-  KERR_TRY(irq_enable(priv->irq));
-  timer->mode = TIMER_DEVICE_MODE_ONESHOT;
+  int32_t ret = irq_enable(priv->irq);
+
+  if (ret < 0) {
+    arch_local_irq_restore(interrupt_state);
+    return ret;
+  }
+  event->mode = CLOCKEVENT_MODE_ONESHOT;
 
   arch_local_irq_restore(interrupt_state);
 
   return KERR_OK;
 }
 
-static int32_t i8254_timer_stop(struct timer_device *timer) {
-  if (!timer)
+static int32_t i8254_clockevent_stop(struct clockevent *event) {
+  if (!event)
     return -KERR_INVAL;
 
-  struct i8254_priv *priv = container_of(timer, struct i8254_priv, timer);
+  struct i8254_priv *priv = container_of(event, struct i8254_priv, clockevent);
 
   arch_irqflags_t interrupt_state = arch_local_irq_save();
 
-  priv->timer.mode = TIMER_DEVICE_MODE_DISABLED;
-  KERR_TRY(irq_disable(priv->irq));
+  int32_t ret = irq_disable(priv->irq);
+
+  if (ret < 0) {
+    arch_local_irq_restore(interrupt_state);
+    return ret;
+  }
+
+  priv->clockevent.mode = CLOCKEVENT_MODE_DISABLED;
 
   arch_local_irq_restore(interrupt_state);
 
   return KERR_OK;
 }
+
+static const struct clockevent_ops i8254_clockevent_ops = {
+    .start_periodic = i8254_clockevent_start_periodic,
+    .start_oneshot = i8254_clockevent_start_oneshot,
+    .stop = i8254_clockevent_stop,
+};
 
 static void i8254_irq_handler(void *dev_id) {
   if (!dev_id)
@@ -148,35 +171,35 @@ static void i8254_irq_handler(void *dev_id) {
 
   struct i8254_priv *priv = (struct i8254_priv *)dev_id;
 
-  if (priv->timer.mode != TIMER_DEVICE_MODE_DISABLED && priv->timer.event)
-    priv->timer.event(&priv->timer);
+  if (priv->clockevent.mode != CLOCKEVENT_MODE_DISABLED &&
+      priv->clockevent.event)
+    priv->clockevent.event(&priv->clockevent);
 
-  if (priv->timer.mode == TIMER_DEVICE_MODE_ONESHOT) {
-    arch_irqflags_t interrupt_state = arch_local_irq_save();
+  if (priv->clockevent.mode == CLOCKEVENT_MODE_ONESHOT) {
+    int32_t ret = irq_disable(priv->irq);
 
-    irq_disable(priv->irq);
+    if (ret < 0) {
+      return;
+    }
 
-    priv->timer.mode = TIMER_DEVICE_MODE_DISABLED;
-
-    arch_local_irq_restore(interrupt_state);
+    priv->clockevent.mode = CLOCKEVENT_MODE_DISABLED;
   }
 }
 
 static int32_t i8254_probe(struct platform_device *pdev) {
 
-  struct i8254_priv *dev_priv = kmalloc(sizeof(struct i8254_priv));
+  struct i8254_priv *dev_priv = kzalloc(sizeof(struct i8254_priv));
 
   if (KERR_PTR_IS_ERR(dev_priv))
     return KERR_PTR_ERR(dev_priv);
 
-  dev_priv->timer.mode = TIMER_DEVICE_MODE_DISABLED;
-  dev_priv->timer.name = pdev->dev.obj.name;
-  dev_priv->timer.min_delta_ns = I8254_MIN_DELTA_NS;
-  dev_priv->timer.max_delta_ns = I8254_MAX_DELTA_NS;
-  dev_priv->timer.start_periodic = i8254_timer_start_periodic;
-  dev_priv->timer.start_oneshot = i8254_timer_start_oneshot;
-  dev_priv->timer.stop = i8254_timer_stop;
-  dev_priv->timer.event = NULL;
+  dev_priv->clockevent.mode = CLOCKEVENT_MODE_DISABLED;
+  dev_priv->clockevent.name = pdev->dev.obj.name;
+  dev_priv->clockevent.dev = &pdev->dev;
+  dev_priv->clockevent.min_delta_ns = I8254_MIN_DELTA_NS;
+  dev_priv->clockevent.max_delta_ns = I8254_MAX_DELTA_NS;
+  dev_priv->clockevent.ops = &i8254_clockevent_ops;
+  dev_priv->clockevent.event = NULL;
 
   struct resource *port_res = resource_get(
       pdev->resources, pdev->resource_count, RESOURCE_TYPE_PORT, 0);
@@ -214,7 +237,7 @@ static int32_t i8254_probe(struct platform_device *pdev) {
 
   pdev->dev.driver_data = dev_priv;
 
-  ret = timer_device_register(&dev_priv->timer);
+  ret = clockevent_register(&dev_priv->clockevent);
 
   if (ret < 0) {
     irq_free(irq);
