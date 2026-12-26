@@ -24,6 +24,17 @@ int32_t kheap_init(void);
 void *kmalloc(size_t size);
 
 /**
+ * @brief Allocate memory from the kernel heap and fill it with zeros
+ *
+ * Internally invokes kmalloc and memset
+ *
+ * @param size Number of bytes to allocate
+ * @return A pointer to the allocated memory, or a kernel error code
+ *         encoded in the returned pointer
+ */
+void *kzalloc(size_t size);
+
+/**
  * @brief Free a previously allocated kernel heap block
  *
  * @param ptr Pointer returned by kmalloc()

@@ -11,6 +11,7 @@
 #include <kernel/error.h>
 #include <kernel/symbols.h>
 #include <klib/list.h>
+#include <klib/memory.h>
 #include <log/printk.h>
 #include <mm/layout.h>
 #include <mm/pmm.h>
@@ -338,6 +339,17 @@ static void kheap_merge(struct kheap_header *left, struct kheap_header *right) {
                               sizeof(struct kheap_footer));
 
   footer->size = left->size;
+}
+
+void *kzalloc(size_t size) {
+  void *ret = kmalloc(size);
+
+  if (KERR_PTR_IS_ERR(ret))
+    return ret;
+
+  memset(ret, 0, size);
+
+  return ret;
 }
 
 int32_t kfree(void *ptr) {
