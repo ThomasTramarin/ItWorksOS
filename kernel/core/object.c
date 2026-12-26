@@ -23,7 +23,7 @@ int32_t __init object_system_init(void) {
   KERR_TRY(object_init(&root_object));
 
   root_object.name = "root";
-  root_object.state = OBJECT_STATE_REGISTERED,
+  root_object.state = OBJECT_STATE_REGISTERED;
   root_object.ops = &root_object_ops;
 
   return KERR_OK;
