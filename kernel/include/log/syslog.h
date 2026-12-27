@@ -32,4 +32,6 @@ int32_t syslog_write(enum log_level level, const char *str);
  */
 size_t syslog_len(void);
 
+const char *log_level_to_string(enum log_level level);
+
 #endif

@@ -160,3 +160,20 @@ size_t syslog_len(void) {
 
   return len;
 }
+
+const char *log_level_to_string(enum log_level level) {
+  switch (level) {
+  case LOG_DEBUG:
+    return "DEBUG";
+  case LOG_INFO:
+    return "INFO";
+  case LOG_WARN:
+    return "WARN";
+  case LOG_ERROR:
+    return "ERROR";
+  case LOG_FATAL:
+    return "FATAL";
+  default:
+    return "UNKNOWN";
+  }
+}
