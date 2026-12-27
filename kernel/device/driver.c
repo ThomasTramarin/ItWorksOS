@@ -46,7 +46,7 @@ int32_t driver_init(struct driver *drv) {
  */
 
 int32_t driver_register(struct driver *drv) {
-  if (!drv || !drv->obj.name || !drv->bus)
+  if (!drv || !drv->obj.name || !drv->bus || !drv->probe)
     return -KERR_INVAL;
 
   KERR_TRY(object_register(&drv->obj, driver_object()));

@@ -236,7 +236,11 @@ static const struct console_ops con_ops = {
     .set_cursor_visible = vga_text_console_set_cursor_visible,
 };
 
-static int32_t vga_text_probe(struct platform_device *pdev) {
+static int32_t vga_text_probe(struct device *dev) {
+  if (!dev)
+    return -KERR_INVAL;
+
+  struct platform_device *pdev = container_of(dev, struct platform_device, dev);
 
   struct resource *mmio_res = resource_get(
       pdev->resources, pdev->resource_count, RESOURCE_TYPE_MMIO, 0);
@@ -284,8 +288,7 @@ static int32_t vga_text_probe(struct platform_device *pdev) {
 }
 
 static struct platform_driver vga_text_driver = {
-    .drv = {.obj = {.name = "vga-text"}},
-    .probe = vga_text_probe,
+    .drv = {.obj = {.name = "vga-text"}, .probe = vga_text_probe},
 };
 
 static int32_t __init vga_text_driver_init(void) {

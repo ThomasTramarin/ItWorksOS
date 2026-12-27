@@ -106,6 +106,20 @@ int32_t bus_register(struct bus *bus);
 int32_t bus_add_device(struct bus *bus, struct device *dev);
 
 /**
+ * @brief Remove a device from a bus
+ *
+ * Unbinds the device from its current driver, if any, and removes
+ * it from the bus device list.
+ *
+ * @pre @p dev is associated with @p bus.
+ *
+ * @param bus Bus from which to remove the device
+ * @param dev Device to remove
+ * @return KERR_OK on success or a negative kernel error code
+ */
+int32_t bus_remove_device(struct bus *bus, struct device *dev);
+
+/**
  * @brief Add a driver to a bus
  *
  * Associates a driver with the specified bus and attempts to match

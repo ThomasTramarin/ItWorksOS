@@ -186,7 +186,11 @@ static void i8254_irq_handler(void *dev_id) {
   }
 }
 
-static int32_t i8254_probe(struct platform_device *pdev) {
+static int32_t i8254_probe(struct device *dev) {
+  if (!dev)
+    return -KERR_INVAL;
+
+  struct platform_device *pdev = container_of(dev, struct platform_device, dev);
 
   struct i8254_priv *dev_priv = kzalloc(sizeof(struct i8254_priv));
 
@@ -250,8 +254,7 @@ static int32_t i8254_probe(struct platform_device *pdev) {
 }
 
 static struct platform_driver i8254_driver = {
-    .drv = {.obj = {.name = "i8254"}},
-    .probe = i8254_probe,
+    .drv = {.obj = {.name = "i8254"}, .probe = i8254_probe},
 };
 
 int32_t __init i8254_driver_init(void) {

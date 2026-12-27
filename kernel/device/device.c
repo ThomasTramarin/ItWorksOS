@@ -63,3 +63,24 @@ failed:
   object_unregister(&dev->obj);
   return ret;
 }
+
+int32_t device_unregister(struct device *dev) {
+  if (!dev)
+    return -KERR_INVAL;
+
+  /*
+   * Remove the device from its bus
+   */
+  if (dev->bus) {
+    struct bus *bus = dev->bus;
+
+    KERR_TRY(bus_remove_device(bus, dev));
+
+    KERR_TRY(object_put(&bus->obj));
+  }
+
+  /*
+   * Unregister the embedded object
+   */
+  return object_unregister(&dev->obj);
+}

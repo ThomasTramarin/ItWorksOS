@@ -74,6 +74,17 @@ struct device {
 int32_t device_register(struct device *dev, struct device *parent);
 
 /**
+ * @brief Unregister a device from the kernel device model
+ *
+ * Removes the device from its bus, if any, and unregisters its
+ * embedded object from the object hierarchy.
+ *
+ * @param dev Device to unregister
+ * @return KERR_OK on success or a negative kernel error code
+ */
+int32_t device_unregister(struct device *dev);
+
+/**
  * @brief Get the device root object
  *
  * Returns the root object of the device hierarchy. All devices without an

@@ -32,7 +32,7 @@ DEVICE_DIR        := device
 LOG_DIR			  := log
 TIME_DIR		  := time
 CONSOLE_DIR		  := console
-STORAGE_DIR		  := storage
+BLOCK_DIR		  := block
 SYSCALL_DIR       := syscall
 FORMAT_DIR		  := format
 
@@ -97,7 +97,7 @@ C_SOURCES := \
 		$(FORMAT_DIR) \
 		$(TIME_DIR) \
 		$(CONSOLE_DIR) \
-		$(STORAGE_DIR) \
+		$(BLOCK_DIR) \
 		$(SYSCALL_DIR) \
 		-name '*.c' \
 	)

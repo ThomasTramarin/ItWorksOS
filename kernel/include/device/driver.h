@@ -22,6 +22,20 @@ struct driver {
    * @brief Intrusive node used to link the driver into the bus driver list
    */
   struct list_node bus_node;
+
+  /**
+   * @brief Probe callback (mandatory)
+   *
+   * Initializes the device and binds it to this driver.
+   */
+  int32_t (*probe)(struct device *dev);
+
+  /**
+   * @brief Remove callback (optional)
+   *
+   * Releases the resources allocated during probing.
+   */
+  int32_t (*remove)(struct device *dev);
 };
 
 /**

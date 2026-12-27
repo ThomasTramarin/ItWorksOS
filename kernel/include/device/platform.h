@@ -31,19 +31,10 @@ struct platform_device {
  * @brief @brief Platform driver (extends driver)
  *
  * Represents a driver connected to the platform bus.
+ * Probe and remove callbacks are inherited from struct driver.
  */
 struct platform_driver {
   struct driver drv;
-
-  /**
-   * @brief Probe a platform device (extends device->probe())
-   *
-   * Called when the platform bus finds a compatible device for this driver.
-   *
-   * @param pdev Platform device to probe
-   * @return KERR_OK on success or a negative kernel error code
-   */
-  int32_t (*probe)(struct platform_device *pdev);
 };
 
 /**

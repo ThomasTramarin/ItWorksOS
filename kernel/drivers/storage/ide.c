@@ -1,6 +1,9 @@
 #include <arch/port.h>
 #include <base/bit.h>
 #include <base/sections.h>
+#include <base/stddef.h>
+#include <block/block.h>
+#include <block/block_device.h>
 #include <device/platform.h>
 #include <device/resource.h>
 #include <irq/irq.h>
@@ -10,8 +13,6 @@
 #include <klib/memory.h>
 #include <log/printk.h>
 #include <mm/kheap.h>
-#include <storage/storage.h>
-#include <storage/storage_device.h>
 
 /**
  * @brief Driver for legacy IDE controller (port-mapped I/O)
@@ -102,7 +103,7 @@
 #define IDE_DRIVE_SLAVE 1
 
 struct ide_device {
-  struct storage_device storage;
+  struct block_device block;
 
   struct ide_channel *channel;
 
@@ -169,7 +170,7 @@ static int32_t ide_wait_not_busy(struct ide_channel *channel) {
       return KERR_OK;
   }
 
-  pr_err("ide: timeout waiting for BSY to clear\n");
+  pr_err("ide: timeout waiting for BSY to clear");
 
   return -KERR_TIMEOUT;
 }
@@ -196,7 +197,7 @@ static int32_t ide_wait_drq(struct ide_channel *channel) {
       continue;
 
     if (status & (STATUS_REG_ERR | STATUS_REG_DF)) {
-      pr_err("ide: device error, status=0x%x\n", status);
+      pr_err("ide: device error, status=0x%x", status);
       return -KERR_IO;
     }
 
@@ -204,7 +205,7 @@ static int32_t ide_wait_drq(struct ide_channel *channel) {
       return KERR_OK;
   }
 
-  pr_err("ide: timeout waiting for DRQ\n");
+  pr_err("ide: timeout waiting for DRQ");
 
   return -KERR_TIMEOUT;
 }
@@ -222,19 +223,19 @@ static uint32_t ide_get_lba28_sector_count(struct ide_device *dev) {
   return low | (high << 16);
 }
 
-static int32_t ide_read(struct storage_device *storage, uint64_t lba,
-                        size_t count, void *buffer) {
-  if (!storage || !buffer || count == 0)
+static int32_t ide_read(struct block_device *block, uint64_t lba, size_t count,
+                        void *buffer) {
+  if (!block || !buffer || count == 0)
     return -KERR_INVAL;
 
-  struct ide_device *dev = (struct ide_device *)storage;
+  struct ide_device *dev = (struct ide_device *)block;
   struct ide_channel *channel = dev->channel;
 
   if (!channel)
     return -KERR_INVAL;
 
-  uint32_t sector_size = storage->sector_size;
-  uint64_t sector_count = storage->sector_count;
+  uint32_t sector_size = block->sector_size;
+  uint64_t sector_count = block->sector_count;
 
   /*
    * This implementation assumes 512-byte ATA sectors
@@ -327,7 +328,7 @@ static int32_t ide_read(struct storage_device *storage, uint64_t lba,
     uint8_t status = arch_port_read8(cmd_base + REG_STATUS_CMD_OFF);
 
     if (status & (STATUS_REG_ERR | STATUS_REG_DF)) {
-      pr_err("ide: read failed, status=0x%x\n", status);
+      pr_err("ide: read failed, status=0x%x", status);
       return -KERR_IO;
     }
 
@@ -337,6 +338,10 @@ static int32_t ide_read(struct storage_device *storage, uint64_t lba,
 
   return KERR_OK;
 }
+
+static const struct block_device_ops ide_block_device_ops = {
+    .read = ide_read,
+};
 
 /*
  * Process to identify a device:
@@ -396,11 +401,9 @@ static int32_t ide_identify_device(struct ide_channel *channel,
 
   KERR_TRY(ide_wait_drq(channel));
 
-  struct ide_device *dev = kmalloc(sizeof(struct ide_device));
+  struct ide_device *dev = kzalloc(sizeof(struct ide_device));
   if (KERR_PTR_IS_ERR(dev))
     return KERR_PTR_ERR(dev);
-
-  memset(dev, 0, sizeof(struct ide_device));
 
   dev->drive = drive;
   dev->channel = channel;
@@ -412,7 +415,7 @@ static int32_t ide_identify_device(struct ide_channel *channel,
 
   // check LBA28 support
   if (!ide_supports_lba28(dev)) {
-    pr_err("ide: %s does not support LBA28\n", name);
+    pr_err("ide: %s does not support LBA28", name);
     kfree(dev);
     return -KERR_NOSUP;
   }
@@ -421,37 +424,54 @@ static int32_t ide_identify_device(struct ide_channel *channel,
   uint32_t sector_count = ide_get_lba28_sector_count(dev);
 
   if (sector_count == 0) {
-    pr_err("ide: %s reports zero sectors\n", name);
+    pr_err("ide: %s reports zero sectors", name);
     kfree(dev);
     return -KERR_NOSUP;
   }
 
-  // initialize generic storage device information
-  dev->storage.name = name;
-  dev->storage.read = ide_read;
-  dev->storage.kind = STORAGE_DEVICE_KIND_DISK;
+  // initialize generic block device information
+  int32_t ret = block_init(&dev->block);
+  if (ret < 0) {
+    pr_err("ide: failed to inizialize block device '%s'", name);
+    kfree(dev);
+    return ret;
+  }
+
+  dev->block.name = name;
+  dev->block.ops = &ide_block_device_ops;
+  dev->block.kind = BLOCK_DEVICE_KIND_DISK;
 
   // TODO: fetch the sector size in IDENTIFY DEVICE
-  dev->storage.sector_size = 512;
-  dev->storage.sector_count = sector_count;
+  dev->block.sector_size = 512;
+  dev->block.sector_count = sector_count;
 
-  pr_info("ide: %s detected (%u sectors)\n", name, sector_count);
+  pr_info("ide: %s detected (%u sectors)", name, sector_count);
 
   *out = dev;
 
   return KERR_OK;
 }
 
-static int32_t ide_probe(struct platform_device *pdev) {
-  if (!pdev)
+static void ide_disk_release(struct object *obj) {
+  struct device *dev = container_of(obj, struct device, obj);
+
+  kfree(dev);
+}
+
+static const struct object_ops ide_disk_object_ops = {
+    .release = ide_disk_release,
+};
+
+static int32_t ide_probe(struct device *dev) {
+  if (!dev)
     return -KERR_INVAL;
 
-  struct ide_priv *dev_priv = kmalloc(sizeof(*dev_priv));
+  struct platform_device *pdev = container_of(dev, struct platform_device, dev);
+
+  struct ide_priv *dev_priv = kzalloc(sizeof(*dev_priv));
 
   if (KERR_PTR_IS_ERR(dev_priv))
     return KERR_PTR_ERR(dev_priv);
-
-  memset(dev_priv, 0, sizeof(*dev_priv));
 
   /*
    * Retrieve the controller's I/O port and IRQ resources
@@ -477,7 +497,7 @@ static int32_t ide_probe(struct platform_device *pdev) {
   if (KERR_PTR_IS_ERR(primary_cmd) || KERR_PTR_IS_ERR(primary_ctrl) ||
       KERR_PTR_IS_ERR(secondary_cmd) || KERR_PTR_IS_ERR(secondary_ctrl) ||
       KERR_PTR_IS_ERR(primary_irq) || KERR_PTR_IS_ERR(secondary_irq)) {
-    pr_err("ide: missing controller resources\n");
+    pr_err("ide: missing controller resources");
     goto err_free_priv;
   }
 
@@ -505,7 +525,7 @@ static int32_t ide_probe(struct platform_device *pdev) {
    * Verify that both channels have a valid IRQ mapping
    */
   if (primary->irq == IRQ_INVALID || secondary->irq == IRQ_INVALID) {
-    pr_err("ide: failed to map controller IRQs\n");
+    pr_err("ide: failed to map controller IRQs");
     goto err_free_priv;
   }
 
@@ -521,36 +541,63 @@ static int32_t ide_probe(struct platform_device *pdev) {
   if (ret == KERR_OK) {
     primary->devices[IDE_DRIVE_MASTER] = ide_dev;
 
+    // Create a device representing ata0 and register it
+    struct device *disk = kzalloc(sizeof(*disk));
+
+    if (KERR_PTR_IS_ERR(disk)) {
+      ret = KERR_PTR_ERR(disk);
+      goto err_free_ide_device;
+    }
+
+    ret = device_init(disk);
+    if (ret < 0) {
+      kfree(disk);
+      goto err_free_ide_device;
+    }
+
+    disk->obj.name = ide_dev->block.name;
+    disk->type = "ata";
+    disk->obj.ops = &ide_disk_object_ops;
+
+    ret = device_register(disk, &pdev->dev);
+    if (ret < 0) {
+      kfree(disk);
+      goto err_free_ide_device;
+    }
+
+    ide_dev->block.dev = disk;
+
     /*
-     * Register the device with the generic storage subsystem
+     * Register the device with the generic block subsystem
      */
-    ret = storage_register(&ide_dev->storage);
+    ret = block_register(&ide_dev->block);
 
     if (ret < 0) {
-      pr_err("ide: failed to register ata0 (error=%d)\n", ret);
+      pr_err("ide: failed to register ata0 (error=%d)", ret);
 
       primary->devices[IDE_DRIVE_MASTER] = NULL;
+      device_unregister(disk);
       kfree(ide_dev);
     } else {
       /*
        * Detect and register disk partitions
        */
-      ret = storage_probe_partitions(&ide_dev->storage);
+      ret = block_probe_partitions(&ide_dev->block);
 
       if (ret < 0) {
-        pr_warn("ide: failed to probe partitions on ata0 (error=%d)\n", ret);
+        pr_warn("ide: failed to probe partitions on ata0 (error=%d)", ret);
       } else {
-        pr_info("ide: registered %d partitions on ata0\n", ret);
+        pr_info("ide: registered %d partitions on ata0", ret);
       }
     }
   } else if (ret == -KERR_NODEV) {
-    pr_info("ide: no device found at ata0\n");
+    pr_info("ide: no device found at ata0");
   } else {
     /*
      * The controller is usable even if this drive could not
      * be identified. Keep the controller bound
      */
-    pr_err("ide: failed to identify ata0 (error=%d)\n", ret);
+    pr_err("ide: failed to identify ata0 (error=%d)", ret);
   }
 
   /*
@@ -560,14 +607,36 @@ static int32_t ide_probe(struct platform_device *pdev) {
 
   return KERR_OK;
 
+err_free_ide_device:
+  primary->devices[IDE_DRIVE_MASTER] = NULL;
+  kfree(ide_dev);
 err_free_priv:
   kfree(dev_priv);
   return -KERR_INVAL;
 }
 
+static int32_t ide_remove(struct device *dev) {
+  if (!dev)
+    return -KERR_INVAL;
+
+  struct platform_device *pdev = container_of(dev, struct platform_device, dev);
+
+  struct ide_priv *dev_priv = dev->driver_data;
+
+  if (!dev_priv)
+    return -KERR_INVAL;
+
+  // TODO: Unregister block devices and partitions
+  // TODO: Release IDE devices
+  // TODO: Free dev_priv
+
+  dev->driver_data = NULL;
+
+  return KERR_OK;
+}
+
 static struct platform_driver ide_driver = {
-    .drv = {.obj = {.name = "ide"}},
-    .probe = ide_probe,
+    .drv = {.obj = {.name = "ide"}, .probe = ide_probe, .remove = ide_remove},
 };
 
 int32_t __init ide_driver_init(void) {

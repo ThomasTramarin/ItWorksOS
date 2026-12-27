@@ -84,6 +84,7 @@ int32_t bus_add_device(struct bus *bus, struct device *dev) {
   pr_debug("device: registered '%s' on bus '%s'\n", dev->obj.name,
            bus->obj.name);
 
+  dev->bus = bus;
   list_insert_back(&bus->devices, &dev->bus_node);
 
   struct list_node *drv_node;
@@ -110,6 +111,41 @@ int32_t bus_add_device(struct bus *bus, struct device *dev) {
     pr_debug("device: probe by driver '%s' for '%s' failed: %d\n",
              drv->obj.name, dev->obj.name, ret);
   }
+
+  return KERR_OK;
+}
+
+int32_t bus_remove_device(struct bus *bus, struct device *dev) {
+  if (!bus || !dev || dev->bus != bus)
+    return -KERR_INVAL;
+
+  /*
+   * Unbind the device from its current driver
+   */
+  if (dev->driver) {
+    struct driver *drv = dev->driver;
+
+    if (drv->remove) {
+      int32_t ret = drv->remove(dev);
+
+      if (ret < 0)
+        return ret;
+    }
+
+    dev->driver = NULL;
+
+    pr_debug("device: unbound '%s' from driver '%s'\n", dev->obj.name,
+             drv->obj.name);
+  }
+
+  /*
+   * Remove the device from the bus device list
+   */
+  list_remove(&dev->bus_node);
+  dev->bus = NULL;
+
+  pr_debug("device: unregistered '%s' from bus '%s'\n", dev->obj.name,
+           bus->obj.name);
 
   return KERR_OK;
 }

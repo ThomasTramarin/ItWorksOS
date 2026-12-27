@@ -14,13 +14,10 @@ static bool platform_match(struct device *dev, struct driver *drv) {
 }
 
 static int32_t platform_probe(struct device *dev, struct driver *drv) {
-  struct platform_device *pdev = container_of(dev, struct platform_device, dev);
-  struct platform_driver *pdrv = container_of(drv, struct platform_driver, drv);
-
-  if (!pdrv->probe)
+  if (!dev || !drv || !drv->probe)
     return -KERR_INVAL;
 
-  return pdrv->probe(pdev);
+  return drv->probe(dev);
 }
 
 static struct object_ops platform_bus_ops = {
@@ -49,7 +46,7 @@ int32_t __init platform_init(void) {
 }
 
 int32_t platform_driver_register(struct platform_driver *pdrv) {
-  if (!pdrv || !pdrv->probe)
+  if (!pdrv)
     return -KERR_INVAL;
 
   KERR_TRY(driver_init(&pdrv->drv));

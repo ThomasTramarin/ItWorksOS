@@ -1,11 +1,14 @@
 #include <base/compiler.h>
+#include <block/block.h>
+#include <block/block_device.h>
+#include <block/partition.h>
+#include <device/device.h>
 #include <kernel/error.h>
 #include <klib/endian.h>
 #include <klib/printf.h>
 #include <klib/string.h>
 #include <log/printk.h>
 #include <mm/kheap.h>
-#include <storage/storage.h>
 
 /**
  * @brief MBR partition handling
@@ -40,8 +43,8 @@ struct mbr {
   uint8_t signature[2];
 } __packed;
 
-static bool mbr_partition_valid(struct storage_device *parent,
-                                uint32_t start_lba, uint32_t sectors_count) {
+static bool mbr_partition_valid(struct block_device *parent, uint32_t start_lba,
+                                uint32_t sectors_count) {
   if (sectors_count == 0)
     return false;
 
@@ -54,7 +57,7 @@ static bool mbr_partition_valid(struct storage_device *parent,
   return true;
 }
 
-int32_t mbr_scan(struct storage_device *parent, uint8_t *buf, size_t size) {
+int32_t mbr_scan(struct block_device *parent, uint8_t *buf, size_t size) {
   if (!parent || !buf || size < 512)
     return -KERR_INVAL;
 
@@ -113,16 +116,39 @@ int32_t mbr_scan(struct storage_device *parent, uint8_t *buf, size_t size) {
 
     snprintf(part_name, (size_t)name_len + 1, "%sp%d", parent->name, i + 1);
 
-    struct storage_partition *new;
+    /*
+     * Create the generic device representing this partition
+     */
+    struct device *partition_dev;
 
     int32_t ret =
-        storage_partition_create(parent, part_name, start_lba, sectors_count,
-                                 STORAGE_PARTITION_MBR, &new);
+        block_partition_device_create(parent, part_name, &partition_dev);
+
+    if (ret < 0) {
+      pr_warn("mbr: failed to create partition device '%s' (error=%d)\n",
+              part_name, ret);
+
+      kfree(part_name);
+      continue;
+    }
+
+    /*
+     * Create and register the block device interface
+     */
+    struct block_partition *new;
+
+    ret = block_partition_create(partition_dev, parent, part_name, start_lba,
+                                 sectors_count, BLOCK_PARTITION_MBR, &new);
 
     if (ret < 0) {
       pr_warn("mbr: failed to create partition '%s' (error=%d)\n", part_name,
               ret);
-      kfree(part_name);
+
+      /*
+       * The device owns part_name.
+       * Its release callback will free it.
+       */
+      device_unregister(partition_dev);
       continue;
     }
 
@@ -130,7 +156,7 @@ int32_t mbr_scan(struct storage_device *parent, uint8_t *buf, size_t size) {
     new->mbr.type = part->type;
 
     pr_info("mbr: registered partition '%s' (start=%u, sectors=%u)\n",
-            new->storage.name, start_lba, sectors_count);
+            new->block.name, start_lba, sectors_count);
 
     created++;
   }
