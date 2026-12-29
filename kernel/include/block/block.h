@@ -43,7 +43,7 @@ int32_t block_unregister(struct block_device *dev);
  *
  * The returned pointer is borrowed and must not be freed.
  */
-struct block_device *block_get(const char *name);
+struct block_device *block_find(const char *name);
 
 /**
  * @brief Read sectors from a block device

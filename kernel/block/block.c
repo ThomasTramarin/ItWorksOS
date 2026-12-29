@@ -44,7 +44,7 @@ int32_t block_register(struct block_device *dev) {
   if (!block_device_is_valid(dev))
     return -KERR_INVAL;
 
-  if (block_get(dev->name))
+  if (block_find(dev->name))
     return -KERR_EXISTS;
 
   KERR_TRY(object_get(&dev->dev->obj));
@@ -58,7 +58,7 @@ int32_t block_unregister(struct block_device *dev) {
   if (!dev)
     return -KERR_INVAL;
 
-  if (!dev->name || block_get(dev->name) != dev)
+  if (!dev->name || block_find(dev->name) != dev)
     return -KERR_NODEV;
 
   KERR_TRY(object_put(&dev->dev->obj));
@@ -68,7 +68,7 @@ int32_t block_unregister(struct block_device *dev) {
   return KERR_OK;
 }
 
-struct block_device *block_get(const char *name) {
+struct block_device *block_find(const char *name) {
   if (!name)
     return NULL;
 
@@ -170,7 +170,7 @@ int32_t block_read(struct block_device *dev, uint64_t lba, size_t count,
 int32_t block_read_from_name(const char *name, uint64_t lba, uint32_t count,
                              void *buffer) {
 
-  struct block_device *dev = block_get(name);
+  struct block_device *dev = block_find(name);
 
   if (!dev)
     return -KERR_NODEV;
