@@ -4,6 +4,8 @@
 #include <kernel/object.h>
 #include <log/printk.h>
 
+static const struct object_ops drivers_object_ops = {.release = NULL};
+
 static struct object drivers_object;
 
 struct object *driver_object(void) { return &drivers_object; }
@@ -13,6 +15,8 @@ int32_t driver_system_init(void) {
   /* Object hierarcy init */
   KERR_TRY(object_init(&drivers_object));
   drivers_object.name = "drivers";
+  drivers_object.flags |= OBJECT_FLAG_PERMANENT;
+  drivers_object.ops = &drivers_object_ops;
   KERR_TRY(object_register(&drivers_object, object_root()));
 
   return KERR_OK;

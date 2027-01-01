@@ -16,6 +16,11 @@ struct object_ops {
   void (*release)(struct object *obj);
 };
 
+enum object_flags {
+  OBJECT_FLAG_NONE = 0,
+  OBJECT_FLAG_PERMANENT = (1 << 0),
+};
+
 enum object_state {
   /*
    * Structure initialized but not registered yet.
@@ -45,19 +50,20 @@ struct object {
   /*
    * Name used to identify an object.
    *
-   * It must be unique under the same parent.
-   * The name is assigned during object registration
+   * Must be assigned before registration and unique
+   * among the parent's children.
    */
   const char *name;
 
   /* Hierarchy */
-  struct object *parent;
-  struct list children;
+  struct object *parent; /* borrowed reference */
+  struct list children;  /* owns registered children */
   struct list_node sibling_node;
 
   /* Lifetime */
   struct refcount rc;
   enum object_state state;
+  uint32_t flags;
 
   /* Operations */
   const struct object_ops *ops;
@@ -124,8 +130,9 @@ struct object *object_root(void);
  * Associates an initialized object with a parent and inserts it into
  * the parent's children list.
  *
- * The object and its parent acquire references to maintain their
- * respective lifetimes while the hierarchical relationship exists.
+ * The parent acquires a strong reference to the child.
+ * The child's parent pointer is borrowed and does not affect
+ * the parent's reference count.
  *
  * The object's name must be set before registration and must be
  * unique among the parent's children.
@@ -145,8 +152,8 @@ int32_t object_register(struct object *obj, struct object *parent);
  *
  * The operation fails if the object still has registered children.
  *
- * Unregistration releases the references acquired by object_register()
- * for the parent-child relationship. The object remains alive as long
+ * Unregistration releases the strong reference acquired by
+ * object_register() on the child. The object remains alive as long
  * as other references exist. When its reference count reaches zero,
  * its release callback is invoked.
  *
@@ -156,12 +163,11 @@ int32_t object_register(struct object *obj, struct object *parent);
 int32_t object_unregister(struct object *obj);
 
 /**
- * @brief Release function for statically allocated objects
+ * @brief Dump the kernel object hierarchy
  *
- * @param obj
+ * Prints the current object hierarchy, including object addresses,
+ * reference counts and lifecycle states.
  */
-static inline void object_release_fn_static_alloc(struct object *obj) {
-  (void)obj;
-}
+void object_tree_dump(void);
 
 #endif

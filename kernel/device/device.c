@@ -4,6 +4,8 @@
 #include <kernel/error.h>
 #include <kernel/object.h>
 
+static const struct object_ops devices_object_ops = {.release = NULL};
+
 static struct object devices_object;
 
 struct object *device_object(void) { return &devices_object; };
@@ -13,6 +15,8 @@ int32_t __init device_system_init(void) {
   /* Object hierarcy init */
   KERR_TRY(object_init(&devices_object));
   devices_object.name = "devices";
+  devices_object.flags |= OBJECT_FLAG_PERMANENT;
+  devices_object.ops = &devices_object_ops;
   KERR_TRY(object_register(&devices_object, object_root()));
 
   return KERR_OK;

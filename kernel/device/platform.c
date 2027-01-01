@@ -22,7 +22,7 @@ static int32_t platform_probe(struct device *dev, struct driver *drv) {
 
 static struct object_ops platform_bus_ops = {
     /* Platform bus is statically allocated */
-    .release = object_release_fn_static_alloc,
+    .release = NULL,
 };
 
 /**

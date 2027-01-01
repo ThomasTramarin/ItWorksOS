@@ -8,6 +8,8 @@
 #include <klib/list.h>
 #include <log/printk.h>
 
+static const struct object_ops buses_object_ops = {.release = NULL};
+
 static struct object buses_object;
 
 struct object *bus_object(void) { return &buses_object; }
@@ -17,7 +19,8 @@ int32_t __init bus_system_init(void) {
   KERR_TRY(object_init(&buses_object));
 
   buses_object.name = "buses";
-
+  buses_object.flags |= OBJECT_FLAG_PERMANENT;
+  buses_object.ops = &buses_object_ops;
   KERR_TRY(object_register(&buses_object, object_root()));
 
   return KERR_OK;

@@ -8,12 +8,7 @@
 #include <klib/string.h>
 #include <log/printk.h>
 
-static struct object_ops root_object_ops = {
-
-    /* release function is NULL because it will never be called */
-    .release = NULL
-
-};
+static const struct object_ops root_object_ops = {.release = NULL};
 
 static struct object root_object;
 
@@ -23,6 +18,7 @@ int32_t __init object_system_init(void) {
   KERR_TRY(object_init(&root_object));
 
   root_object.name = "root";
+  root_object.flags |= OBJECT_FLAG_PERMANENT;
   root_object.state = OBJECT_STATE_REGISTERED;
   root_object.ops = &root_object_ops;
 
@@ -46,9 +42,11 @@ int32_t object_init(struct object *obj) {
   list_node_init(&obj->sibling_node);
 
   obj->state = OBJECT_STATE_INITIALIZED;
+  obj->flags = OBJECT_FLAG_NONE;
 
   rc_init(&obj->rc, object_rc_free);
 
+  /* The caller owns the first strong reference */
   return KERR_OK;
 }
 
@@ -73,10 +71,14 @@ int32_t object_put(struct object *obj) {
   if (!obj)
     return -KERR_INVAL;
 
-  if (obj == &root_object)
-    return -KERR_NOPERM;
-
   arch_irqflags_t flags = arch_local_irq_save();
+
+  if (obj->state == OBJECT_STATE_REGISTERED && obj->rc.count == 1) {
+    arch_local_irq_restore(flags);
+    ASSERT(false);
+    return -KERR_BUSY;
+  }
+
   bool free = rc_dec_and_test(&obj->rc);
   arch_local_irq_restore(flags);
 
@@ -90,16 +92,19 @@ int32_t object_register(struct object *obj, struct object *parent) {
   if (!obj || !obj->name || !parent)
     return -KERR_INVAL;
 
-  /* Acquire references */
-  KERR_TRY(object_get(parent));
-
+  /* The parent acquires a strong reference to the child */
   int32_t err = object_get(obj);
   if (err)
-    goto error_parent;
+    goto error;
 
   arch_irqflags_t flags = arch_local_irq_save();
 
   if (obj->state != OBJECT_STATE_INITIALIZED) {
+    err = -KERR_INVAL;
+    goto error_locked;
+  }
+
+  if (parent->state != OBJECT_STATE_REGISTERED) {
     err = -KERR_INVAL;
     goto error_locked;
   }
@@ -111,10 +116,13 @@ int32_t object_register(struct object *obj, struct object *parent) {
 
     if (strcmp(obj->name, child->name) == 0) {
       err = -KERR_EXISTS;
+      pr_warn("object: registration failed: '%s' already exists under '%s'",
+              obj->name, parent->name);
       goto error_locked;
     }
   }
 
+  /* Borrowed reference */
   obj->parent = parent;
 
   list_insert_back(&parent->children, &obj->sibling_node);
@@ -129,10 +137,8 @@ int32_t object_register(struct object *obj, struct object *parent) {
 
 error_locked:
   arch_local_irq_restore(flags);
+error:
   object_put(obj);
-
-error_parent:
-  object_put(parent);
   return err;
 }
 
@@ -140,10 +146,8 @@ int32_t object_unregister(struct object *obj) {
   if (!obj)
     return -KERR_INVAL;
 
-  if (obj == &root_object)
+  if (obj->flags & OBJECT_FLAG_PERMANENT)
     return -KERR_NOPERM;
-
-  struct object *parent;
 
   arch_irqflags_t flags = arch_local_irq_save();
 
@@ -154,11 +158,14 @@ int32_t object_unregister(struct object *obj) {
 
   /* Children must be unregistered first */
   if (!list_empty(&obj->children)) {
+    pr_warn("object: unregistration failed: '%s' has registered children",
+            obj->name);
     arch_local_irq_restore(flags);
     return -KERR_BUSY;
   }
 
-  parent = obj->parent;
+  pr_info("object: unregistering '%s' from '%s'\n", obj->name,
+          obj->parent->name);
 
   /* Remove the object from the hierarchy */
   list_remove(&obj->sibling_node);
@@ -169,12 +176,35 @@ int32_t object_unregister(struct object *obj) {
   arch_local_irq_restore(flags);
 
   /*
-   * Release the references acquired by object_register():
-   *  - the reference keeping the object alive in the hierarchy
-   *  - the reference keeping its parent alive
+   * Release the reference the parent acquired with object_register()
    */
   object_put(obj);
-  object_put(parent);
 
   return KERR_OK;
+}
+
+static void object_tree_traverse(struct object *obj, unsigned int depth) {
+  if (!obj)
+    return;
+
+  pr_info("%*s%s @ %p (refs=%u, state=%d)\n", depth * 2, "",
+          obj->name ? obj->name : "(unnamed)", obj, obj->rc.count, obj->state);
+
+  struct list_node *node;
+
+  list_for_each(node, &obj->children) {
+    struct object *child = container_of(node, struct object, sibling_node);
+
+    object_tree_traverse(child, depth + 1);
+  }
+}
+
+void object_tree_dump(void) {
+  /*
+   * Temporary synchronization for the current single-core stage
+   */
+  arch_irqflags_t flags = arch_local_irq_save();
+  pr_info("Object tree:\n");
+  object_tree_traverse(object_root(), 0);
+  arch_local_irq_restore(flags);
 }
